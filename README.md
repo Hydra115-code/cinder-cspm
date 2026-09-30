@@ -1,4 +1,4 @@
-# Mini-CSPM
+# Cinder-CSPM
 
 > Cloud Security Posture Management platform for Google Cloud Platform.
 
