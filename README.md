@@ -1049,24 +1049,6 @@ Phase 08
 Metrics & Final Evaluation
 ```
 
----
-
-# Proyecto académico
-
-Mini-CSPM es desarrollado como proyecto de investigación aplicada dentro de la carrera de Ingeniería en Sistemas Computacionales.
-
-El proyecto estudia la viabilidad de automatizar la identificación de configuraciones inseguras en Google Cloud Platform utilizando APIs oficiales, reglas programáticas de seguridad y mecanismos de observabilidad continua.
-
----
-
-# Autor
-
-**Erick Martinez Rocha**
-
-Ingeniería en Sistemas Computacionales  
-Taller de Investigación I
-
----
 
 # Disclaimer
 
