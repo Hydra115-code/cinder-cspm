@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #000000;
+    color: #ededed;
+    min-width: 320px;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid #d4d4d4;
+    outline-offset: 2px;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--scroll-reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal--visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+.gcp-spectrum-text {
+  color: #6f9fe8;
+  background-image: linear-gradient(
+    90deg,
+    #6f9fe8 0%,
+    #6f9fe8 18%,
+    #d97870 32%,
+    #d6b454 48%,
+    #6fa77c 64%,
+    #6f9fe8 82%,
+    #6f9fe8 100%
+  );
+  background-size: 220% 100%;
+  background-position: 100% 50%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: saturate(0.78) brightness(0.94);
+  animation: gcp-spectrum-shift 7s linear infinite;
+}
+
+@keyframes gcp-spectrum-shift {
+  from {
+    background-position: 100% 50%;
+  }
+
+  to {
+    background-position: 0% 50%;
+  }
+}
+
+.onboarding-stage {
+  animation: onboarding-stage-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-visual {
+  animation: onboarding-visual-enter 650ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-visual-row {
+  animation: onboarding-row-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-feedback {
+  animation: tutorial-feedback-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-pulse {
+  box-shadow: 0 0 0 0 rgb(56 189 248 / 0.35);
+  animation: tutorial-pulse 2s ease-out infinite;
+}
+
+@keyframes onboarding-stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes onboarding-visual-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes onboarding-row-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tutorial-feedback-enter {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 4px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tutorial-pulse {
+  70%, 100% {
+    box-shadow: 0 0 0 8px rgb(56 189 248 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .scroll-reveal,
+  .scroll-reveal--visible {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .gcp-spectrum-text {
+    animation: none !important;
+    background-position: 50% 50%;
+  }
+}
+
+/* Custom scrollbars for clean Vercel-like console experience */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #262626;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #404040;
+}

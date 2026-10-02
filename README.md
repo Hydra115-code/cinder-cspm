@@ -124,7 +124,7 @@ flowchart TB
     USER --> UI
 
     subgraph FRONTEND["Presentation Layer"]
-        UI["Next.js Dashboard<br/>TypeScript + Tailwind + shadcn/ui"]
+        UI["React + Vite Dashboard<br/>TypeScript + Tailwind CSS"]
     end
 
     UI --> API
@@ -373,9 +373,9 @@ sequenceDiagram
 
 ## Frontend
 
-### Next.js
+### React + Vite
 
-Responsable de construir el dashboard web del Mini-CSPM.
+La interfaz actual está implementada como una SPA con React, Vite y TypeScript. Esta combinación mantiene el frontend ligero y permite integrarlo posteriormente con la API independiente de FastAPI.
 
 Permitirá implementar:
 
@@ -392,9 +392,9 @@ Permitirá implementar:
 
 Proporciona tipado estático y mejora la mantenibilidad del frontend.
 
-### Tailwind CSS + shadcn/ui
+### Tailwind CSS
 
-Permiten desarrollar una interfaz consistente y profesional sin construir todos los componentes visuales desde cero.
+Tailwind CSS se utiliza para el sistema visual. Los componentes accesibles de shadcn/ui se evaluarán durante la fase de refinamiento de UX.
 
 ---
 
@@ -772,7 +772,7 @@ mini-cspm/
 ├── apps/
 │   │
 │   ├── dashboard/
-│   │   └── Next.js
+│   │   └── React + Vite
 │   │
 │   └── api/
 │       └── FastAPI
@@ -992,7 +992,7 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 
 # Estado del proyecto
 
-> Actualmente en fase inicial de arquitectura y preparación del entorno.
+> Actualmente existe una experiencia de producto navegable con landing pública, acceso local de evaluación, onboarding opcional, selección de conexión y dashboard con datos simulados. La autenticación productiva, la conexión a Google Cloud, el scanner y la persistencia todavía no están implementados.
 
 ```text
 [✓] Definición del problema
@@ -1001,7 +1001,7 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 [✓] Stack tecnológico
 [✓] Arquitectura inicial
 
-[ ] Estructura del repositorio
+[✓] Estructura inicial del repositorio
 [ ] Terraform bootstrap
 [ ] Service Accounts
 [ ] Integración Cloud Asset Inventory
@@ -1010,9 +1010,18 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 [ ] IAM collector
 [ ] Policy Engine
 [ ] Base de datos
-[ ] API
-[ ] Dashboard
-[ ] Alertas
+[✓] API local de referencia (contrato v1 simulado)
+[ ] API productiva
+[✓] Landing pública y propuesta de valor del producto
+[✓] Flujo de acceso local, onboarding opcional y selección de espacio
+[ ] Autenticación productiva mediante OAuth/OIDC
+[✓] Prototipo UI del dashboard (datos simulados)
+[✓] Refinamiento UX/UI responsive y accesible
+[✓] Navegación persistente, búsqueda por teclado y pruebas de integridad del escenario
+[✓] Capa de datos intercambiable y contrato de integración v1
+[✓] Backend local de referencia y notificaciones integradas al snapshot
+[✓] Alertas locales integradas al snapshot
+[ ] Alertas externas por correo o webhook
 [ ] CI/CD
 [ ] Security pipeline
 [ ] Validation Lab

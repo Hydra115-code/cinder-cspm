@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Mini-CSPM - Cloud Security Posture Management",
+  "description": "Plataforma de auditoría automatizada y gestión de postura de seguridad cloud para GCP basada en CIS Benchmark con monitoreo continuo y remediación asistida.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
