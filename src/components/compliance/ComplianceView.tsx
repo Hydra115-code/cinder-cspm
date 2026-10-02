@@ -25,7 +25,7 @@ export const ComplianceView: React.FC = () => {
               Controles de seguridad seleccionados
             </h1>
             <span className="font-mono text-xs px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-neutral-300">
-              DEMO
+              4 reglas
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-1 max-w-2xl font-mono">
@@ -75,7 +75,7 @@ export const ComplianceView: React.FC = () => {
       <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl overflow-hidden shadow-xs">
         <div className="p-4 border-b border-neutral-800 flex items-center justify-between text-xs">
           <span className="font-semibold text-white">
-            Reglas incluidas en la demostración
+            Reglas incluidas en el alcance
           </span>
           <div className="flex items-center gap-1 font-mono text-[11px]">
             <button

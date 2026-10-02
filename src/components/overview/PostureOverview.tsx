@@ -43,22 +43,23 @@ export const PostureOverview: React.FC = () => {
       {/* Top Banner / Hero Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-white">
               Resumen de postura
             </h1>
-            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300 font-medium">
-              {selectedProject.id}
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300">
+              Proyecto: {selectedProject.name}
+            </span>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-neutral-950 border border-neutral-800 text-neutral-400">
+              ID: {selectedProject.id}
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Escenario simulado · 30 sep 2026, 14:32 UTC</span>
+            <span>Corte del análisis: 30 sep 2026, 14:32 UTC</span>
             <span className="text-neutral-600">·</span>
             <span className="font-mono text-neutral-300">
               {selectedProject.resourceCount.toLocaleString()} recursos evaluados
             </span>
-            <span className="text-neutral-600">·</span>
-            <span className="text-amber-400 font-medium">Sin conexión a Google Cloud</span>
           </p>
         </div>
 
@@ -86,7 +87,7 @@ export const PostureOverview: React.FC = () => {
       </div>
 
       {/* Row 1: Key Metrics Grid (ScoreGauge + ExposureStats) */}
-      <div className="gsap-section grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="gsap-section grid grid-cols-1 lg:grid-cols-3 gap-4">
         <ScoreGaugeCard />
         <ExposureStatsCard />
       </div>

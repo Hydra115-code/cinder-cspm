@@ -119,7 +119,7 @@ export const Sidebar: React.FC = () => {
       {!isSidebarCollapsed ? (
         <div className="p-2.5 border-b border-neutral-800/60">
           <div className="w-full px-2.5 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-xs">
-            <div className="text-[10px] uppercase tracking-wider text-neutral-500 mb-1">{dataSourceKind === 'mock' ? 'Espacio de demostración' : 'Proyecto conectado'}</div>
+            <div className="text-[10px] uppercase tracking-wider text-neutral-500 mb-1">{dataSourceKind === 'mock' ? 'Proyecto' : 'Proyecto conectado'}</div>
             <div className="text-[11px] font-mono text-neutral-300 truncate">{selectedProject.name}</div>
             <div className="text-[10px] text-neutral-500 truncate">{selectedProject.org}</div>
           </div>
@@ -190,17 +190,17 @@ export const Sidebar: React.FC = () => {
           <div className="p-2 rounded-lg bg-[#0a0a0a] border border-neutral-850 space-y-1">
             <div className="flex items-center justify-between text-[10px] text-neutral-400 font-mono">
               <span className="flex items-center gap-1.5 text-neutral-300">
-                <span className={`w-1.5 h-1.5 rounded-full ${dataSourceKind === 'mock' ? 'bg-amber-400' : dataSourceStatus === 'ready' ? 'bg-emerald-400' : 'bg-red-400'}`}></span>
-                {dataSourceKind === 'mock' ? 'Conexión pendiente' : 'Backend de datos'}
+                <span className={`w-1.5 h-1.5 rounded-full ${dataSourceKind === 'mock' ? 'bg-sky-400' : dataSourceStatus === 'ready' ? 'bg-emerald-400' : 'bg-red-400'}`}></span>
+                {dataSourceKind === 'mock' ? 'Conexión de Google Cloud' : 'Backend de datos'}
               </span>
-              <span className={`text-[9px] ${dataSourceKind === 'mock' ? 'text-amber-400' : 'text-emerald-400'}`}>{dataSourceKind === 'mock' ? 'DEMO' : 'API'}</span>
+              <span className={`text-[9px] ${dataSourceKind === 'mock' ? 'text-neutral-400' : 'text-emerald-400'}`}>{dataSourceKind === 'mock' ? 'NO CONFIGURADA' : 'API'}</span>
             </div>
             <p className="text-[10px] text-neutral-400 font-mono truncate">
               {dataSourceKind === 'mock' ? 'Sin credenciales configuradas' : dataSourceStatus === 'ready' ? 'Contrato v1 disponible' : 'Fuente no disponible'}
             </p>
             <div className="flex gap-1 pt-0.5">
               <span className="text-[9px] px-1 py-0.2 rounded bg-neutral-900 text-neutral-400 font-mono">
-                sólo lectura
+                solo lectura
               </span>
               <span className="text-[9px] px-1 py-0.2 rounded bg-neutral-900 text-neutral-400 font-mono">
                 cloudasset.viewer
@@ -213,8 +213,8 @@ export const Sidebar: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="flex justify-center" title="Modo demostración: conexión a GCP pendiente">
-            <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+          <div className="flex justify-center" title="Conexión a Google Cloud no configurada">
+            <span className="w-2 h-2 rounded-full bg-sky-400"></span>
           </div>
         )}
       </div>

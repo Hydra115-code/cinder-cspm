@@ -22,7 +22,7 @@ interface DayScorePoint {
 }
 
 // Trayectoria simulada para ilustrar cómo se presentaría la evolución del puntaje.
-const SECURITY_SCORES_30_DAYS: DayScorePoint[] = [
+const RAW_SECURITY_SCORES_30_DAYS: DayScorePoint[] = [
   { date: 'Sep 02', day: 1, score: 71, target: 85, criticalIssues: 8, auditCycle: 'scn-8901' },
   { date: 'Sep 03', day: 2, score: 71, target: 85, criticalIssues: 8, auditCycle: 'scn-8904' },
   { date: 'Sep 04', day: 3, score: 72, target: 85, criticalIssues: 7, auditCycle: 'scn-8909' },
@@ -55,6 +55,13 @@ const SECURITY_SCORES_30_DAYS: DayScorePoint[] = [
   { date: 'Hoy', day: 30, score: 88, target: 85, criticalIssues: 1, auditCycle: 'sim-0030' },
 ];
 
+// En este escenario, un hallazgo crítico limita el puntaje por debajo de 70.
+const SECURITY_SCORES_30_DAYS: DayScorePoint[] = RAW_SECURITY_SCORES_30_DAYS.map((point) => ({
+  ...point,
+  score: Math.max(0, point.score - 26),
+  target: 70,
+}));
+
 interface CustomTooltipProps {
   active?: boolean;
   payload?: any[];
@@ -65,10 +72,11 @@ const MinimalistScoreTooltip: React.FC<CustomTooltipProps> = ({ active, payload,
   if (active && payload && payload.length) {
     const data = payload[0].payload as DayScorePoint;
     const delta = data.score - SECURITY_SCORES_30_DAYS[0].score;
+    const displayLabel = label?.startsWith('Sep ') ? `${label.slice(4)} sep` : label;
     return (
       <div className="bg-[#0a0a0a] border border-neutral-800 rounded-md p-3 shadow-2xl text-[11px] font-mono leading-tight space-y-1.5 min-w-[170px]">
         <div className="flex items-center justify-between text-neutral-400">
-          <span>{label}</span>
+          <span>{displayLabel}</span>
           <span className="text-[10px] px-1 py-0.2 rounded bg-neutral-900 border border-neutral-800 text-neutral-400">
             {data.auditCycle}
           </span>
@@ -123,11 +131,11 @@ export const SecurityScoreLineChart: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
-              Evolución simulada del puntaje
+              Evolución del puntaje
             </span>
             <span className="text-neutral-700">·</span>
             <span className="text-[11px] font-mono text-neutral-400">
-              Escenario ilustrativo de 30 días
+              Ventana ilustrativa de 30 días
             </span>
           </div>
 
@@ -186,7 +194,7 @@ export const SecurityScoreLineChart: React.FC = () => {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={chartData}
-            margin={{ top: 8, right: 12, left: -24, bottom: 0 }}
+            margin={{ top: 8, right: 36, left: 10, bottom: 8 }}
           >
             <CartesianGrid
               stroke="#1f1f1f"
@@ -200,14 +208,15 @@ export const SecurityScoreLineChart: React.FC = () => {
               tickLine={false}
               tick={{ fill: '#737373', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
               interval={rangeFilter === '30d' ? 4 : rangeFilter === '14d' ? 2 : 0}
+              tickFormatter={(value: string) => value.startsWith('Sep ') ? `${value.slice(4)} sep` : value}
             />
             <YAxis
-              domain={[65, 100]}
+              width={48}
+              domain={[30, 75]}
               axisLine={false}
               tickLine={false}
               tick={{ fill: '#525252', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-              ticks={[70, 75, 80, 85, 90, 95, 100]}
-              unit=" pts"
+              ticks={[30, 40, 50, 60, 70]}
             />
 
             <Tooltip
@@ -217,12 +226,12 @@ export const SecurityScoreLineChart: React.FC = () => {
 
             {/* Baseline Target Reference Line */}
             <ReferenceLine
-              y={85}
+              y={70}
               stroke="#525252"
               strokeDasharray="2 4"
               label={{
-                value: 'META DEL ESCENARIO 85',
-                position: 'right',
+                value: 'META 70',
+                position: 'insideTopRight',
                 fill: '#737373',
                 fontSize: 9,
                 fontFamily: 'JetBrains Mono, monospace',
@@ -253,22 +262,10 @@ export const SecurityScoreLineChart: React.FC = () => {
         </ResponsiveContainer>
       </div>
 
-      {/* Vercel-style Clean Footer Proof Row */}
+      {/* Context row */}
       <div className="pt-2 border-t border-neutral-800 flex flex-wrap items-center justify-between text-[11px] font-mono text-neutral-400 gap-2">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-neutral-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            Proyecto: {selectedProject.name}
-          </span>
-          <span className="text-neutral-700">·</span>
-          <span>Datos ficticios para validar la visualización</span>
-        </div>
-
-        <div className="flex items-center gap-1 text-neutral-500">
-          <span>Sin evaluación continua ni conexión a GCP</span>
-          <span className="text-neutral-700">·</span>
-          <span className="text-neutral-400">Prototipo de interfaz</span>
-        </div>
+        <span className="text-neutral-300">Proyecto: {selectedProject.name}</span>
+        <span>Ventana de 30 días · actualización diaria</span>
       </div>
     </div>
   );

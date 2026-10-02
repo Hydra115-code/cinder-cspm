@@ -189,7 +189,7 @@ export const SecurityNotificationsPanel: React.FC = () => {
             </div>
 
             <span className="text-[10px] font-mono text-neutral-500">
-              {dataSourceKind === 'mock' ? 'Demo local' : 'API local'}
+              {dataSourceKind === 'mock' ? 'Fuente local' : 'API local'}
             </span>
           </div>
 
@@ -272,7 +272,7 @@ export const SecurityNotificationsPanel: React.FC = () => {
             </button>
 
             <span className="font-mono text-[10px] text-neutral-500">
-              {dataSourceKind === 'mock' ? 'Datos locales de demostración' : 'Contrato v1 vía API'}
+              {dataSourceKind === 'mock' ? 'Datos de prueba locales' : 'Contrato v1 vía API'}
             </span>
           </div>
         </div>

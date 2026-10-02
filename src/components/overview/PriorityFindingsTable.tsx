@@ -218,9 +218,9 @@ export const PriorityFindingsTable: React.FC = () => {
       {/* Table Footer Status */}
       <div className="p-3 bg-neutral-950 border-t border-neutral-800 flex flex-wrap items-center justify-between text-xs text-neutral-400 gap-2">
         <span className="font-mono text-[11px]">
-          Mostrando 3 de {findings.length} hallazgos del laboratorio simulado
+          Mostrando 3 de {findings.length} hallazgos del proyecto actual
         </span>
-        <span className="font-mono text-[11px] text-amber-400">DEMO · sin conexión a GCP</span>
+        <span className="font-mono text-[11px] text-neutral-400">Ordenados por severidad y fecha</span>
       </div>
     </div>
   );

@@ -25,7 +25,7 @@ export const ServiceDensityCard: React.FC = () => {
             Hallazgos por servicio
           </h3>
           <p className="text-xs text-neutral-400 font-mono">
-            Distribución del escenario simulado
+          Distribución de hallazgos activos
           </p>
         </div>
         <span className="text-[11px] font-mono text-neutral-500">

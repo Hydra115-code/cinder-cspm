@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { TrendingUp } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { useCSPM } from '../../context/CSPMContext';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -59,9 +59,9 @@ export const ScoreGaugeCard: React.FC = () => {
         <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
           Puntaje de seguridad
         </span>
-        <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400">
-          <TrendingUp className="w-3 h-3" />
-          escenario base
+        <span className="flex items-center gap-1 text-[11px] font-mono text-rose-300">
+          <ShieldAlert className="w-3 h-3" />
+          crítico activo
         </span>
       </div>
 
@@ -108,7 +108,7 @@ export const ScoreGaugeCard: React.FC = () => {
             Postura del laboratorio
           </div>
           <p className="text-[11px] text-neutral-400 leading-tight">
-            {selectedProject.criticalFindings} hallazgo crítico en el escenario actual.
+            Un hallazgo crítico limita el puntaje máximo a 69.
           </p>
         </div>
       </div>
@@ -116,11 +116,11 @@ export const ScoreGaugeCard: React.FC = () => {
       {/* Benchmark Compliance Sub-Scores */}
       <div className="pt-2 border-t border-neutral-800/80 grid grid-cols-2 gap-2 text-xs">
         <div className="flex items-center justify-between bg-neutral-950 px-2 py-1 rounded border border-neutral-800 text-[11px] font-mono">
-          <span className="text-neutral-500">CIS GCP:</span>
-          <span className="text-neutral-200 font-medium">88%</span>
+          <span className="text-neutral-400">CIS GCP:</span>
+          <span className="text-neutral-200 font-medium">74%</span>
         </div>
         <div className="flex items-center justify-between bg-neutral-950 px-2 py-1 rounded border border-neutral-800 text-[11px] font-mono">
-          <span className="text-neutral-500">Reglas:</span>
+          <span className="text-neutral-400">Reglas:</span>
           <span className="text-neutral-200 font-medium">4 activas</span>
         </div>
       </div>

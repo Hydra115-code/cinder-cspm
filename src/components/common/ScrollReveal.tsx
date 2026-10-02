@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 
 interface ScrollRevealProps {
   children: React.ReactNode;
@@ -18,6 +20,32 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
 }) => {
   const elementRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(prefersReducedMotion);
+
+  useGSAP(
+    () => {
+      const element = elementRef.current;
+      if (!element || !isVisible) return;
+
+      if (prefersReducedMotion()) {
+        gsap.set(element, { clearProps: 'opacity,visibility,transform' });
+        return;
+      }
+
+      gsap.fromTo(
+        element,
+        { autoAlpha: 0, y: 28 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.82,
+          delay: delay / 1000,
+          ease: 'power3.out',
+          clearProps: 'opacity,visibility,transform',
+        },
+      );
+    },
+    { dependencies: [isVisible, delay], scope: elementRef },
+  );
 
   useEffect(() => {
     const element = elementRef.current;
@@ -48,7 +76,6 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     <div
       ref={elementRef}
       className={`scroll-reveal ${isVisible ? 'scroll-reveal--visible' : ''} ${className}`}
-      style={{ '--scroll-reveal-delay': `${delay}ms` } as React.CSSProperties}
     >
       {children}
     </div>

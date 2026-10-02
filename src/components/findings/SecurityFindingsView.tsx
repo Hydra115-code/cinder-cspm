@@ -534,7 +534,7 @@ export const SecurityFindingsView: React.FC = () => {
             )}
           </div>
 
-          <span className="font-mono text-[11px] text-amber-400">DEMO · sólo lectura</span>
+          <span className="font-mono text-[11px] text-neutral-400">Recomendaciones sin cambios automáticos</span>
         </div>
       </div>
 

@@ -410,7 +410,7 @@ export const ScansAndAuditsView: React.FC = () => {
 
         {/* Demo status bar */}
         <div className="p-3 bg-neutral-950 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-400 font-mono">
-          <span className="text-[11px] text-neutral-500">Historial local de demostración</span>
+          <span className="text-[11px] text-neutral-500">Historial local de ejecuciones</span>
           <span className="text-[11px] text-amber-400">Sin persistencia ni conexión a GCP</span>
         </div>
       </div>

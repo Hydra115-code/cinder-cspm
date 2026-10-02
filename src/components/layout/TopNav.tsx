@@ -41,7 +41,7 @@ export const TopNav: React.FC = () => {
   };
 
   return (
-    <header className="h-14 border-b border-neutral-800 bg-black/95 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 z-10 sticky top-0">
+    <header className="h-14 overflow-x-clip border-b border-neutral-800 bg-black/95 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 z-10 sticky top-0">
       <button
         onClick={() => {
           setIsSidebarCollapsed(false);
@@ -69,7 +69,7 @@ export const TopNav: React.FC = () => {
       </div>
 
       {/* Zone 2: Search Bar with ⌘K Shortcut */}
-      <div className="shrink-0 md:flex-1 md:max-w-md">
+      <div className="hidden shrink-0 xl:block xl:flex-1 xl:max-w-md">
         <button
           onClick={() => setIsCommandPaletteOpen(true)}
           aria-label="Buscar recursos, reglas y hallazgos"
@@ -89,13 +89,13 @@ export const TopNav: React.FC = () => {
       <div className="flex items-center gap-2.5 shrink-0">
         <div className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md border ${
           dataSourceKind === 'mock'
-            ? 'bg-amber-950/20 border-amber-900/50 text-amber-300'
+            ? 'bg-sky-950/25 border-sky-900/60 text-sky-200'
             : 'bg-emerald-950/20 border-emerald-900/50 text-emerald-300'
         }`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${dataSourceStatus === 'loading' ? 'bg-neutral-400 animate-pulse' : dataSourceKind === 'mock' ? 'bg-amber-400' : 'bg-emerald-400'}`} />
-          <span className="text-[11px] font-mono whitespace-nowrap sm:hidden">{dataSourceKind === 'mock' ? 'DEMO' : 'API'}</span>
+          <span className={`w-1.5 h-1.5 rounded-full ${dataSourceStatus === 'loading' ? 'bg-neutral-400 animate-pulse' : dataSourceKind === 'mock' ? 'bg-sky-400' : 'bg-emerald-400'}`} />
+          <span className="text-[11px] font-mono whitespace-nowrap sm:hidden">{dataSourceKind === 'mock' ? 'PRUEBA' : 'API'}</span>
           <span className="text-[11px] font-mono whitespace-nowrap hidden sm:inline">
-            {dataSourceKind === 'mock' ? 'DEMO · datos simulados' : 'API · backend intermedio'}
+            {dataSourceKind === 'mock' ? 'PRUEBA · datos simulados' : 'API · backend intermedio'}
           </span>
         </div>
 
@@ -103,7 +103,7 @@ export const TopNav: React.FC = () => {
         <SecurityNotificationsPanel />
 
         {/* User profile and local session actions */}
-        <div className="relative hidden border-l border-neutral-800 pl-2 lg:block">
+        <div className="relative hidden border-l border-neutral-800 pl-2 xl:block">
           <button
             onClick={() => setIsProfileOpen((open) => !open)}
             aria-expanded={isProfileOpen}

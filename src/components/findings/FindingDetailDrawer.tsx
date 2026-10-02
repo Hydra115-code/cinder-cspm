@@ -278,7 +278,7 @@ export const FindingDetailDrawer: React.FC = () => {
             <div className="space-y-1">
               <div className="text-xs font-medium text-neutral-200">Remediación manual</div>
               <p className="text-[11px] leading-relaxed text-neutral-400">
-                Cinder opera en modo de sólo lectura. La aplicación únicamente presenta evidencia y recomendaciones; un nuevo escaneo deberá confirmar cualquier corrección aplicada fuera de la plataforma.
+                Cinder opera en modo de solo lectura. La aplicación únicamente presenta evidencia y recomendaciones; un nuevo escaneo deberá confirmar cualquier corrección aplicada fuera de la plataforma.
               </p>
             </div>
           </div>

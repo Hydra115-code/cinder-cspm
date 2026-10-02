@@ -176,7 +176,7 @@ export const CommandPalette: React.FC = () => {
           {/* Quick Actions */}
           {showScanAction && <div>
             <div className="px-2 py-1 text-[10px] font-mono uppercase text-neutral-500 font-semibold">
-              Acciones de demostración
+              Acciones de prueba
             </div>
             <div className="space-y-0.5">
               <button
@@ -189,7 +189,7 @@ export const CommandPalette: React.FC = () => {
                   <Play className="w-4 h-4 text-neutral-400 fill-current" />
                   <span>Simular escaneo del laboratorio</span>
                 </div>
-                <span className="text-[10px] font-mono text-amber-400">DEMO</span>
+                <span className="text-[10px] font-mono text-sky-300">PRUEBA</span>
               </button>
             </div>
           </div>}
