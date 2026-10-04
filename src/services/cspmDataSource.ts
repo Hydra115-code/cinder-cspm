@@ -11,6 +11,7 @@ import {
   CIS_BENCHMARKS,
   INITIAL_FINDINGS,
   INITIAL_PROJECTS,
+  INITIAL_RESOURCES,
   INITIAL_SCANS,
   INITIAL_NOTIFICATIONS,
   RESEARCH_PROTOCOL_METADATA,
@@ -19,11 +20,13 @@ import {
 } from '../data/mockData';
 
 export type DataSourceKind = 'mock' | 'api';
+export type WorkspaceMode = 'demo' | 'gcp';
 
 export interface CSPMDataSnapshot {
   schemaVersion: 1;
   generatedAt: string;
   projects: GCPProject[];
+  resources: import('../types/cspm').MonitoredResource[];
   findings: Finding[];
   scans: ScanExecution[];
   notifications: SecurityNotification[];
@@ -49,6 +52,7 @@ export const createMockSnapshot = (): CSPMDataSnapshot => structuredClone({
   schemaVersion: 1,
   generatedAt: '2026-09-30T14:32:00Z',
   projects: INITIAL_PROJECTS,
+  resources: INITIAL_RESOURCES,
   findings: INITIAL_FINDINGS,
   scans: INITIAL_SCANS,
   notifications: INITIAL_NOTIFICATIONS,
@@ -66,6 +70,7 @@ export const validateSnapshot = (value: unknown): CSPMDataSnapshot => {
   const snapshot = value as Partial<CSPMDataSnapshot>;
   const requiredCollections = [
     snapshot.projects,
+    snapshot.resources,
     snapshot.findings,
     snapshot.scans,
     snapshot.notifications,
@@ -96,14 +101,15 @@ class MockCSPMDataSource implements CSPMDataSource {
 class ApiCSPMDataSource implements CSPMDataSource {
   readonly kind = 'api' as const;
 
-  constructor(private readonly baseUrl: string) {}
+  constructor(private readonly baseUrl: string, private readonly workspaceMode: WorkspaceMode) {}
 
   async loadDashboard(signal?: AbortSignal): Promise<CSPMDataSnapshot> {
     if (!this.baseUrl) {
       throw new CSPMDataSourceError('VITE_CSPM_API_URL no está configurada.');
     }
 
-    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/dashboard`, {
+    const dashboardPath = this.workspaceMode === 'gcp' ? 'gcp/dashboard' : 'dashboard';
+    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/${dashboardPath}`, {
       headers: { Accept: 'application/json' },
       signal,
     });
@@ -117,8 +123,12 @@ class ApiCSPMDataSource implements CSPMDataSource {
 export const createCSPMDataSource = (
   kind: string = import.meta.env.VITE_DATA_SOURCE ?? 'mock',
   apiUrl: string = import.meta.env.VITE_CSPM_API_URL ?? '',
+  workspaceMode: WorkspaceMode = 'demo',
 ): CSPMDataSource => {
-  if (kind === 'mock') return new MockCSPMDataSource();
-  if (kind === 'api') return new ApiCSPMDataSource(apiUrl);
-  throw new CSPMDataSourceError(`Fuente de datos no soportada: ${kind}.`);
+  if (kind !== 'mock' && kind !== 'api') {
+    throw new CSPMDataSourceError(`Fuente de datos no soportada: ${kind}.`);
+  }
+  if (workspaceMode === 'demo' || kind === 'mock') return new MockCSPMDataSource();
+  if (kind === 'api') return new ApiCSPMDataSource(apiUrl, workspaceMode);
+  throw new CSPMDataSourceError('No fue posible crear la fuente de datos.');
 };

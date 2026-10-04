@@ -20,7 +20,10 @@ export const SecurityNotificationsPanel: React.FC = () => {
     markNotificationRead,
     markAllNotificationsRead,
     dataSourceKind,
+    workspaceMode,
+    selectedProject,
   } = useCSPM();
+  const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'critical' | 'unread'>('all');
@@ -129,7 +132,7 @@ export const SecurityNotificationsPanel: React.FC = () => {
                   Notificaciones de Seguridad
                 </h3>
                 <p className="text-[10px] text-neutral-500 font-mono">
-                  Eventos del último escenario simulado
+                  {isLocalLab ? 'Eventos del laboratorio local Floci' : workspaceMode === 'gcp' ? 'Eventos de la última evaluación real' : 'Eventos del último escenario simulado'}
                 </p>
               </div>
             </div>
@@ -189,7 +192,7 @@ export const SecurityNotificationsPanel: React.FC = () => {
             </div>
 
             <span className="text-[10px] font-mono text-neutral-500">
-              {dataSourceKind === 'mock' ? 'Fuente local' : 'API local'}
+              {isLocalLab ? 'Floci · local' : workspaceMode === 'gcp' ? 'GCP · sólo lectura' : dataSourceKind === 'mock' ? 'Demo local' : 'API local'}
             </span>
           </div>
 

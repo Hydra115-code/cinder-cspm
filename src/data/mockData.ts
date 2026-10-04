@@ -1,4 +1,4 @@
-import { Finding, ScanExecution, GCPProject, ServiceDistribution, TrendPoint, CISRequirement, SecurityNotification } from '../types/cspm';
+import { Finding, ScanExecution, GCPProject, MonitoredResource, ServiceDistribution, TrendPoint, CISRequirement, SecurityNotification } from '../types/cspm';
 
 export const INITIAL_PROJECTS: GCPProject[] = [
   {
@@ -8,9 +8,21 @@ export const INITIAL_PROJECTS: GCPProject[] = [
     environment: 'staging',
     resourceCount: 8,
     postureScore: 62,
+    postureStatus: 'EVALUATED',
     activeFindings: 4,
     criticalFindings: 1,
   },
+];
+
+export const INITIAL_RESOURCES: MonitoredResource[] = [
+  { id: 'res-gcs-01', name: 'cinder-lab-public-data', type: 'storage.googleapis.com/Bucket', service: 'Cloud Storage', region: 'us-central1', findingsCount: 1, criticalCount: 1, status: 'EXPOSED', lastScanned: 'hace 4 min' },
+  { id: 'res-gcs-02', name: 'cinder-lab-backups', type: 'storage.googleapis.com/Bucket', service: 'Cloud Storage', region: 'europe-west1', findingsCount: 0, criticalCount: 0, status: 'COMPLIANT', lastScanned: 'hace 4 min' },
+  { id: 'res-iam-01', name: 'lab-compute@cinder-security-lab.iam.gserviceaccount.com', type: 'iam.googleapis.com/ServiceAccount', service: 'IAM & Service Accounts', region: 'global', findingsCount: 1, criticalCount: 0, status: 'DRIFT_DETECTED', lastScanned: 'hace 4 min' },
+  { id: 'res-gce-01', name: 'web-lab-01', type: 'compute.googleapis.com/Instance', service: 'Compute Engine', region: 'us-central1-a', findingsCount: 0, criticalCount: 0, status: 'COMPLIANT', lastScanned: 'hace 4 min' },
+  { id: 'res-fw-01', name: 'allow-ssh-public', type: 'compute.googleapis.com/Firewall', service: 'Compute Engine', region: 'global', findingsCount: 1, criticalCount: 0, status: 'EXPOSED', lastScanned: 'hace 10 min' },
+  { id: 'res-disk-01', name: 'lab-sensitive-disk', type: 'compute.googleapis.com/Disk', service: 'Compute Engine', region: 'us-central1-a', findingsCount: 1, criticalCount: 0, status: 'DRIFT_DETECTED', lastScanned: 'hace 10 min' },
+  { id: 'res-gce-02', name: 'worker-lab-01', type: 'compute.googleapis.com/Instance', service: 'Compute Engine', region: 'us-central1-a', findingsCount: 0, criticalCount: 0, status: 'COMPLIANT', lastScanned: 'hace 15 min' },
+  { id: 'res-fw-02', name: 'allow-internal-lab', type: 'compute.googleapis.com/Firewall', service: 'Compute Engine', region: 'global', findingsCount: 0, criticalCount: 0, status: 'COMPLIANT', lastScanned: 'hace 15 min' },
 ];
 
 export const INITIAL_FINDINGS: Finding[] = [

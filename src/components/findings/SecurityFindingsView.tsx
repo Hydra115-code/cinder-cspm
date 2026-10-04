@@ -20,6 +20,8 @@ export const SecurityFindingsView: React.FC = () => {
   const { 
     findings, 
     selectedProject,
+    cisBenchmarks,
+    workspaceMode,
     selectedFinding, 
     setSelectedFindingId, 
     triggerLiveScan, 
@@ -32,6 +34,7 @@ export const SecurityFindingsView: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
 
   // Filter findings
   const filteredFindings = findings.filter((item) => {
@@ -139,7 +142,7 @@ export const SecurityFindingsView: React.FC = () => {
               <span className="text-3xl font-bold font-mono text-white tabular-nums">
                 {findings.filter(f => f.status !== 'RESOLVED').length}
               </span>
-              <span className="text-[11px] font-mono text-neutral-500">escenario actual</span>
+              <span className="text-[11px] font-mono text-neutral-500">{isLocalLab ? 'prueba local' : workspaceMode === 'gcp' ? 'detección real' : 'escenario actual'}</span>
             </div>
           </div>
           <div className="w-9 h-9 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-red-400">
@@ -189,14 +192,12 @@ export const SecurityFindingsView: React.FC = () => {
         <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl p-4 shadow-xs flex items-center justify-between">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
-              PUNTAJE DE POSTURA
+              {workspaceMode === 'gcp' ? 'CONTROLES APLICABLES' : 'PUNTAJE DE POSTURA'}
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-3xl font-bold font-mono text-emerald-400 tabular-nums">
-                {selectedProject.postureScore}%
-              </span>
+              <span className="text-3xl font-bold font-mono text-emerald-400 tabular-nums">{workspaceMode === 'gcp' ? cisBenchmarks.filter((control) => control.status !== 'PARTIAL').length : `${selectedProject.postureScore}%`}</span>
               <span className="text-xs text-neutral-400 font-mono">
-                referencia: 85%
+                {workspaceMode === 'gcp' ? `de ${cisBenchmarks.length} reglas` : 'referencia: 85%'}
               </span>
             </div>
           </div>
@@ -218,7 +219,9 @@ export const SecurityFindingsView: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-0.5">
-            Evidencia simulada del laboratorio para validar reglas, severidad y recomendaciones antes de conectar GCP.
+            {workspaceMode === 'gcp'
+              ? isLocalLab ? 'Hallazgos generados desde APIs emuladas por Floci. Cada fila incluye la configuración exacta que activó la regla.' : 'Hallazgos generados desde Cloud Asset Inventory. Cada fila incluye la configuración exacta que activó la regla.'
+              : 'Evidencia simulada del laboratorio para validar reglas, severidad y recomendaciones antes de conectar GCP.'}
           </p>
         </div>
 
@@ -229,7 +232,7 @@ export const SecurityFindingsView: React.FC = () => {
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white hover:bg-neutral-200 text-black font-medium text-xs transition-colors"
           >
             {isLiveScanRunning ? <RotateCw className="w-3.5 h-3.5 animate-spin text-black" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            <span>{isLiveScanRunning ? 'Simulación en curso' : 'Simular escaneo'}</span>
+            <span>{isLiveScanRunning ? (workspaceMode === 'gcp' ? 'Evaluando GCP' : 'Simulación en curso') : (workspaceMode === 'gcp' ? 'Evaluar nuevamente' : 'Simular escaneo')}</span>
           </button>
         </div>
       </div>
@@ -321,7 +324,7 @@ export const SecurityFindingsView: React.FC = () => {
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-neutral-400" />
-            Exposición pública (1)
+            Exposición pública ({findings.filter((finding) => finding.ruleId === 'GCP-STORAGE-002' || finding.ruleId === 'GCP-FIREWALL-001').length})
           </button>
           <button
             onClick={() => setActivePreset(activePreset === 'IAM_ACCOUNTS' ? null : 'IAM_ACCOUNTS')}
@@ -332,7 +335,7 @@ export const SecurityFindingsView: React.FC = () => {
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-            IAM excesivo (1)
+            IAM excesivo ({findings.filter((finding) => finding.service === 'IAM & Service Accounts').length})
           </button>
           <button
             onClick={() => setActivePreset(activePreset === 'CIS_VIOLATIONS' ? null : 'CIS_VIOLATIONS')}
@@ -534,7 +537,7 @@ export const SecurityFindingsView: React.FC = () => {
             )}
           </div>
 
-          <span className="font-mono text-[11px] text-neutral-400">Recomendaciones sin cambios automáticos</span>
+          <span className={`font-mono text-[11px] ${workspaceMode === 'gcp' ? 'text-emerald-400' : 'text-amber-400'}`}>{isLocalLab ? 'FLOCI LOCAL · desechable' : workspaceMode === 'gcp' ? 'GCP REAL · sólo lectura' : 'DEMO · sólo lectura'}</span>
         </div>
       </div>
 

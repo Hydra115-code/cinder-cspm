@@ -4,119 +4,22 @@ import {
   Search, 
   ShieldCheck, 
   ChevronRight,
-  Layers
+  Layers,
+  Clock3,
 } from 'lucide-react';
-import { GCPService } from '../../types/cspm';
-
-interface MonitoredResource {
-  id: string;
-  name: string;
-  type: string;
-  service: GCPService;
-  region: string;
-  findingsCount: number;
-  criticalCount: number;
-  status: 'COMPLIANT' | 'DRIFT_DETECTED' | 'EXPOSED';
-  lastScanned: string;
-}
+import type { MonitoredResource } from '../../types/cspm';
 
 export const CloudResourcesView: React.FC = () => {
-  const { showToast, setActiveSection } = useCSPM();
+  const { showToast, setActiveSection, resources, workspaceMode, selectedProject } = useCSPM();
   const [filterType, setFilterType] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
+  const isLive = workspaceMode === 'gcp';
+  const isLocalLab = isLive && selectedProject.org.startsWith('Floci GCP');
+  const formatDiscoveryTime = (value: string) => isLive
+    ? new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+    : value;
 
-  const mockResources: MonitoredResource[] = [
-    {
-      id: 'res-gcs-01',
-      name: 'cinder-lab-public-data',
-      type: 'storage.googleapis.com/Bucket',
-      service: 'Cloud Storage',
-      region: 'us-central1',
-      findingsCount: 1,
-      criticalCount: 1,
-      status: 'EXPOSED',
-      lastScanned: 'hace 4 min',
-    },
-    {
-      id: 'res-gcs-02',
-      name: 'cinder-lab-backups',
-      type: 'storage.googleapis.com/Bucket',
-      service: 'Cloud Storage',
-      region: 'europe-west1',
-      findingsCount: 0,
-      criticalCount: 0,
-      status: 'COMPLIANT',
-      lastScanned: 'hace 4 min',
-    },
-    {
-      id: 'res-iam-01',
-      name: 'lab-compute@cinder-security-lab.iam.gserviceaccount.com',
-      type: 'iam.googleapis.com/ServiceAccount',
-      service: 'IAM & Service Accounts',
-      region: 'global',
-      findingsCount: 1,
-      criticalCount: 0,
-      status: 'DRIFT_DETECTED',
-      lastScanned: 'hace 4 min',
-    },
-    {
-      id: 'res-gce-01',
-      name: 'web-lab-01',
-      type: 'compute.googleapis.com/Instance',
-      service: 'Compute Engine',
-      region: 'us-central1-a',
-      findingsCount: 0,
-      criticalCount: 0,
-      status: 'COMPLIANT',
-      lastScanned: 'hace 4 min',
-    },
-    {
-      id: 'res-fw-01',
-      name: 'allow-ssh-public',
-      type: 'compute.googleapis.com/Firewall',
-      service: 'Compute Engine',
-      region: 'global',
-      findingsCount: 1,
-      criticalCount: 0,
-      status: 'EXPOSED',
-      lastScanned: 'hace 10 min',
-    },
-    {
-      id: 'res-disk-01',
-      name: 'lab-sensitive-disk',
-      type: 'compute.googleapis.com/Disk',
-      service: 'Compute Engine',
-      region: 'us-central1-a',
-      findingsCount: 1,
-      criticalCount: 0,
-      status: 'DRIFT_DETECTED',
-      lastScanned: 'hace 10 min',
-    },
-    {
-      id: 'res-gce-02',
-      name: 'worker-lab-01',
-      type: 'compute.googleapis.com/Instance',
-      service: 'Compute Engine',
-      region: 'us-central1-a',
-      findingsCount: 0,
-      criticalCount: 0,
-      status: 'COMPLIANT',
-      lastScanned: 'hace 15 min',
-    },
-    {
-      id: 'res-fw-02',
-      name: 'allow-internal-lab',
-      type: 'compute.googleapis.com/Firewall',
-      service: 'Compute Engine',
-      region: 'global',
-      findingsCount: 0,
-      criticalCount: 0,
-      status: 'COMPLIANT',
-      lastScanned: 'hace 15 min',
-    },
-  ];
-
-  const filtered = mockResources.filter((r) => {
+  const filtered = resources.filter((r) => {
     if (filterType !== 'ALL' && r.service !== filterType) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -126,6 +29,14 @@ export const CloudResourcesView: React.FC = () => {
   });
 
   const renderResourceStatus = (resource: MonitoredResource) => {
+    if (resource.status === 'NOT_EVALUATED') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono bg-sky-950/30 text-sky-300 border border-sky-900/60">
+          <Clock3 className="h-3 w-3" />
+          SIN EVALUAR
+        </span>
+      );
+    }
     if (resource.status === 'EXPOSED') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-900 text-red-400 border border-neutral-800">
@@ -159,13 +70,17 @@ export const CloudResourcesView: React.FC = () => {
             Inventario de recursos
           </h1>
           <p className="text-xs text-neutral-400 mt-1 font-mono">
-            Conjunto controlado de recursos simulados para validar la interfaz antes de conectar Cloud Asset Inventory.
+            {isLive
+              ? selectedProject.postureStatus === 'EVALUATED'
+                ? isLocalLab ? 'Recursos del laboratorio Floci evaluados con las reglas que aplican a su tipo.' : 'Recursos reales descubiertos mediante Cloud Asset Inventory y evaluados con las reglas que aplican a su tipo.'
+                : isLocalLab ? 'Recursos locales descubiertos mediante APIs emuladas; la evaluación aún no ha terminado.' : 'Recursos reales descubiertos mediante Cloud Asset Inventory; la evaluación aún no ha terminado.'
+              : 'Conjunto controlado de recursos simulados para validar la interfaz antes de conectar Cloud Asset Inventory.'}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs px-2.5 py-1 rounded bg-neutral-900 border border-neutral-800 text-neutral-300">
-            Total simulado: <strong className="text-white">{mockResources.length} recursos</strong>
+            {isLive ? 'Alcance compatible' : 'Total simulado'}: <strong className="text-white">{resources.length} recursos</strong>
           </span>
         </div>
       </div>
@@ -218,8 +133,10 @@ export const CloudResourcesView: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-neutral-900 pt-3 text-[11px]">
-                <span className="font-mono text-neutral-500">{resource.lastScanned}</span>
-                {resource.findingsCount > 0 ? (
+                <span className="font-mono text-neutral-500">{formatDiscoveryTime(resource.lastScanned)}</span>
+                {resource.status === 'NOT_EVALUATED' ? (
+                  <span className="text-sky-300">Evaluación pendiente</span>
+                ) : resource.findingsCount > 0 ? (
                   <button
                     onClick={() => {
                       setActiveSection('findings');
@@ -239,7 +156,7 @@ export const CloudResourcesView: React.FC = () => {
           {filtered.length === 0 && (
             <div className="px-4 py-12 text-center text-neutral-500">
               <div className="text-sm text-neutral-300">No se encontraron recursos</div>
-              <div className="mt-1 text-[11px] font-mono">Ajusta el servicio o el texto de búsqueda.</div>
+              <div className="mt-1 text-[11px] font-mono">{isLive && resources.length === 0 ? 'La evaluación finalizó, pero el proyecto no contiene buckets, instancias, discos, firewalls o cuentas de servicio visibles en este alcance.' : 'Ajusta el servicio o el texto de búsqueda.'}</div>
             </div>
           )}
         </div>
@@ -253,7 +170,7 @@ export const CloudResourcesView: React.FC = () => {
                 <th className="py-2.5 px-4">Región / alcance</th>
                 <th className="py-2.5 px-4">Postura</th>
                 <th className="py-2.5 px-4">Hallazgos</th>
-                <th className="py-2.5 px-4">Última simulación</th>
+                <th className="py-2.5 px-4">{isLive ? 'Descubierto' : 'Última simulación'}</th>
                 <th className="py-2.5 px-4 text-right">Acción</th>
               </tr>
             </thead>
@@ -276,7 +193,9 @@ export const CloudResourcesView: React.FC = () => {
                     {renderResourceStatus(res)}
                   </td>
                   <td className="py-3 px-4 font-mono">
-                    {res.findingsCount > 0 ? (
+                    {res.status === 'NOT_EVALUATED' ? (
+                      <span className="text-sky-300">Pendiente</span>
+                    ) : res.findingsCount > 0 ? (
                       <span className="text-red-400 font-semibold">
                         {res.findingsCount} hallazgo{res.findingsCount > 1 ? 's' : ''}
                       </span>
@@ -285,10 +204,12 @@ export const CloudResourcesView: React.FC = () => {
                     )}
                   </td>
                   <td className="py-3 px-4 font-mono text-neutral-400">
-                    {res.lastScanned}
+                    {formatDiscoveryTime(res.lastScanned)}
                   </td>
                   <td className="py-3 px-4 text-right">
-                    {res.findingsCount > 0 ? (
+                    {res.status === 'NOT_EVALUATED' ? (
+                      <span className="text-neutral-600 font-mono text-[11px]">Sin evaluar</span>
+                    ) : res.findingsCount > 0 ? (
                       <button
                         onClick={() => {
                           setActiveSection('findings');
@@ -309,7 +230,7 @@ export const CloudResourcesView: React.FC = () => {
                 <tr>
                   <td colSpan={7} className="px-4 py-12 text-center text-neutral-500">
                     <div className="text-sm text-neutral-300">No se encontraron recursos</div>
-                    <div className="mt-1 text-[11px] font-mono">Ajusta el servicio o el texto de búsqueda.</div>
+                    <div className="mt-1 text-[11px] font-mono">{isLive && resources.length === 0 ? 'La evaluación finalizó, pero el proyecto no contiene buckets, instancias, discos, firewalls o cuentas de servicio visibles en este alcance.' : 'Ajusta el servicio o el texto de búsqueda.'}</div>
                   </td>
                 </tr>
               )}

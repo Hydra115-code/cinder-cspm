@@ -3,11 +3,13 @@ import { useCSPM } from '../../context/CSPMContext';
 import { 
   FileCheck2, 
   AlertTriangle, 
+  CheckCircle2,
   ChevronRight
 } from 'lucide-react';
 
 export const ComplianceView: React.FC = () => {
-  const { cisBenchmarks, showToast, setActiveSection } = useCSPM();
+  const { cisBenchmarks, findings, selectedProject, workspaceMode, showToast, setActiveSection } = useCSPM();
+  const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
   const [selectedLevel, setSelectedLevel] = useState<'ALL' | 'Level 1' | 'Level 2'>('ALL');
 
   const filtered = cisBenchmarks.filter(
@@ -25,11 +27,13 @@ export const ComplianceView: React.FC = () => {
               Controles de seguridad seleccionados
             </h1>
             <span className="font-mono text-xs px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-neutral-300">
-              4 reglas
+              {isLocalLab ? 'FLOCI LOCAL' : workspaceMode === 'gcp' ? 'GCP REAL' : 'DEMO'}
             </span>
           </div>
           <p className="text-xs text-neutral-400 mt-1 max-w-2xl font-mono">
-            Subconjunto académico inspirado en CIS GCP, limitado a cuatro reglas del alcance inicial.
+            {workspaceMode === 'gcp'
+              ? 'Resultado de cuatro reglas deterministas sobre la configuración recolectada. No equivale a una auditoría CIS completa.'
+              : 'Subconjunto académico inspirado en CIS GCP, limitado a cuatro reglas del alcance inicial.'}
           </p>
         </div>
 
@@ -40,8 +44,8 @@ export const ComplianceView: React.FC = () => {
         <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl p-4 shadow-xs">
           <div className="text-[11px] font-mono uppercase text-neutral-400">CONTROLES EVALUADOS</div>
           <div className="flex items-baseline gap-2 my-2">
-            <span className="text-3xl font-bold font-mono text-white">4</span>
-            <span className="text-xs text-neutral-500 font-mono">reglas del prototipo</span>
+            <span className="text-3xl font-bold font-mono text-white">{cisBenchmarks.length}</span>
+            <span className="text-xs text-neutral-500 font-mono">reglas del alcance</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-neutral-900 overflow-hidden">
             <div className="h-full bg-white rounded-full" style={{ width: '100%' }} />
@@ -51,7 +55,7 @@ export const ComplianceView: React.FC = () => {
         <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl p-4 shadow-xs">
           <div className="text-[11px] font-mono uppercase text-neutral-400">NIVEL 1</div>
           <div className="flex items-baseline gap-2 my-2">
-            <span className="text-3xl font-bold font-mono text-red-400">3</span>
+            <span className="text-3xl font-bold font-mono text-red-400">{findings.filter((finding) => finding.complianceTag.includes('CIS')).length}</span>
             <span className="text-xs text-neutral-500 font-mono">hallazgos activos</span>
           </div>
           <p className="text-[11px] text-neutral-400">
@@ -62,7 +66,7 @@ export const ComplianceView: React.FC = () => {
         <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl p-4 shadow-xs">
           <div className="text-[11px] font-mono uppercase text-neutral-400">NIVEL 2</div>
           <div className="flex items-baseline gap-2 my-2">
-            <span className="text-3xl font-bold font-mono text-amber-400">1</span>
+            <span className="text-3xl font-bold font-mono text-amber-400">{findings.filter((finding) => finding.complianceTag === 'Control académico CMEK').length}</span>
             <span className="text-xs text-neutral-500 font-mono">hallazgo activo</span>
           </div>
           <p className="text-[11px] text-neutral-400">
@@ -75,7 +79,7 @@ export const ComplianceView: React.FC = () => {
       <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl overflow-hidden shadow-xs">
         <div className="p-4 border-b border-neutral-800 flex items-center justify-between text-xs">
           <span className="font-semibold text-white">
-            Reglas incluidas en el alcance
+            Reglas ejecutadas en esta evaluación
           </span>
           <div className="flex items-center gap-1 font-mono text-[11px]">
             <button
@@ -132,11 +136,16 @@ export const ComplianceView: React.FC = () => {
                 {item.status === 'NON_COMPLIANT' ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-red-400 bg-neutral-900 px-2.5 py-1 rounded border border-neutral-800">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    {item.findingsCount} hallazgo activo
+                    {item.findingsCount} {item.findingsCount === 1 ? 'hallazgo activo' : 'hallazgos activos'}
+                  </span>
+                ) : item.status === 'COMPLIANT' ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 bg-neutral-900 px-2.5 py-1 rounded border border-neutral-800">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Sin hallazgos
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-400 bg-neutral-900 px-2.5 py-1 rounded border border-neutral-800">
-                    Parcial ({item.findingsCount} pendientes)
+                    Sin recursos aplicables
                   </span>
                 )}
 

@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
-import { Finding, ScanExecution, GCPProject, ServiceDistribution, TrendPoint, CISRequirement, SecurityNotification } from '../types/cspm';
+import { Finding, ScanExecution, GCPProject, MonitoredResource, ServiceDistribution, TrendPoint, CISRequirement, SecurityNotification } from '../types/cspm';
 import {
   createCSPMDataSource,
   createMockSnapshot,
   CSPMDataSnapshot,
   DataSourceKind,
+  WorkspaceMode,
 } from '../services/cspmDataSource';
 import {
   DASHBOARD_SECTIONS,
@@ -29,6 +30,7 @@ interface CSPMContextType {
   selectedProject: GCPProject;
   setSelectedProject: (proj: GCPProject) => void;
   projects: GCPProject[];
+  resources: MonitoredResource[];
   findings: Finding[];
   scans: ScanExecution[];
   notifications: SecurityNotification[];
@@ -52,6 +54,7 @@ interface CSPMContextType {
   cisBenchmarks: CISRequirement[];
   researchProtocol: CSPMDataSnapshot['researchProtocol'];
   dataSourceKind: DataSourceKind;
+  workspaceMode: WorkspaceMode;
   dataSourceStatus: 'loading' | 'ready' | 'error';
   dataSourceError: string | null;
   reloadDataSource: () => void;
@@ -64,9 +67,15 @@ interface CSPMContextType {
 const CSPMContext = createContext<CSPMContextType | undefined>(undefined);
 
 export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [workspaceMode] = useState<WorkspaceMode>(() => window.localStorage.getItem('cinder:workspace-mode') === 'gcp' ? 'gcp' : 'demo');
   const [activeSection, setActiveSectionState] = useState<NavigationSection>(getSectionFromHash);
-  const [dataSource] = useState(createCSPMDataSource);
+  const [dataSource] = useState(() => createCSPMDataSource(
+    import.meta.env.VITE_DATA_SOURCE,
+    import.meta.env.VITE_CSPM_API_URL,
+    workspaceMode,
+  ));
   const [projects, setProjects] = useState<GCPProject[]>(INITIAL_SNAPSHOT.projects);
+  const [resources, setResources] = useState<MonitoredResource[]>(INITIAL_SNAPSHOT.resources);
   const [selectedProject, setSelectedProject] = useState<GCPProject>(INITIAL_SNAPSHOT.projects[0]);
   const [findings, setFindings] = useState<Finding[]>(INITIAL_SNAPSHOT.findings);
   const [scans, setScans] = useState<ScanExecution[]>(INITIAL_SNAPSHOT.scans);
@@ -99,6 +108,7 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const snapshot = await dataSource.loadDashboard(signal);
       setProjects(snapshot.projects);
+      setResources(snapshot.resources);
       setSelectedProject((current) => snapshot.projects.find((project) => project.id === current.id) ?? snapshot.projects[0]);
       setFindings(snapshot.findings);
       setScans(snapshot.scans);
@@ -108,10 +118,12 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCisBenchmarks(snapshot.cisBenchmarks);
       setResearchProtocol(snapshot.researchProtocol);
       setDataSourceStatus('ready');
+      return true;
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (error instanceof DOMException && error.name === 'AbortError') return false;
       setDataSourceStatus('error');
       setDataSourceError(error instanceof Error ? error.message : 'No fue posible cargar la fuente de datos.');
+      return false;
     }
   }, [dataSource]);
 
@@ -157,7 +169,7 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Live scan simulation progress ticker
   useEffect(() => {
-    if (!isLiveScanRunning) return;
+    if (!isLiveScanRunning || workspaceMode === 'gcp') return;
     const interval = setInterval(() => {
       setLiveScanProgress((prev) => {
         if (prev >= 100) {
@@ -182,11 +194,21 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, 100);
 
     return () => clearInterval(interval);
-  }, [isLiveScanRunning]);
+  }, [isLiveScanRunning, workspaceMode]);
 
   const toggleSidebar = () => setIsSidebarCollapsed((prev) => !prev);
 
   const triggerLiveScan = () => {
+    if (workspaceMode === 'gcp') {
+      if (isLiveScanRunning) return;
+      setIsLiveScanRunning(true);
+      showToast('Consultando configuración e IAM en Google Cloud...', 'info');
+      void loadDataSource().then((succeeded) => {
+        setIsLiveScanRunning(false);
+        showToast(succeeded ? 'Evaluación de sólo lectura finalizada.' : 'La evaluación no pudo completarse.', succeeded ? 'success' : 'error');
+      });
+      return;
+    }
     if (isLiveScanRunning) return;
     setLiveScanProgress(5);
     setIsLiveScanRunning(true);
@@ -244,6 +266,7 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
         selectedProject,
         setSelectedProject,
         projects,
+        resources,
         findings,
         scans,
         notifications,
@@ -267,6 +290,7 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
         cisBenchmarks,
         researchProtocol,
         dataSourceKind: dataSource.kind,
+        workspaceMode,
         dataSourceStatus,
         dataSourceError,
         reloadDataSource,

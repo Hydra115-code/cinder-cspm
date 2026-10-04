@@ -232,7 +232,7 @@ El objetivo de esta etapa es obtener un inventario normalizado de los recursos e
 
 ## 2. Motor de detección
 
-Los recursos descubiertos son evaluados utilizando reglas de seguridad.
+Los recursos descubiertos son evaluados utilizando reglas de seguridad. La primera versión funcional usa un motor determinista en TypeScript; OPA/Rego permanece como evolución prevista cuando el catálogo de políticas requiera versionado y distribución independientes.
 
 ```text
 GCP Resource
@@ -244,7 +244,7 @@ Collector
 Normalization
      │
      ▼
-OPA / Rego
+Motor determinista
      │
      ▼
 Security Rule
@@ -871,7 +871,8 @@ Inicialmente:
 - buckets públicos,
 - firewalls abiertos,
 - IAM excesivo,
-- exposición pública innecesaria.
+- exposición pública innecesaria,
+- discos sin CMEK como control adicional sujeto a clasificación de datos.
 
 ---
 
@@ -956,6 +957,20 @@ flowchart LR
 
 ---
 
+# Laboratorio local sin consumo cloud
+
+Cinder incluye una ruta de validación con Floci para ejecutar escenarios desechables de GCP y una prueba de humo de AWS sin consumir créditos ni exponer recursos vulnerables. El motor de reglas de Cinder usa el mismo modelo normalizado tanto con Google Cloud real como con el laboratorio local, pero la interfaz identifica explícitamente el origen emulado.
+
+```bash
+pnpm floci:start
+pnpm floci:smoke
+pnpm test:floci
+```
+
+Consulta la guía completa en [`docs/floci-lab.md`](docs/floci-lab.md).
+
+---
+
 # Principios de seguridad
 
 La arquitectura seguirá los siguientes principios:
@@ -992,7 +1007,7 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 
 # Estado del proyecto
 
-> Actualmente existe una experiencia de producto navegable con landing pública, acceso local de evaluación, onboarding opcional, selección de conexión y dashboard con datos simulados. La autenticación productiva, la conexión a Google Cloud, el scanner y la persistencia todavía no están implementados.
+> Actualmente existe una experiencia de producto navegable y un espacio GCP real de sólo lectura. Cloud Asset Inventory recolecta configuración e IAM, y un motor inicial ejecuta cuatro reglas con evidencia. La autenticación productiva, la persistencia, la programación periódica y el catálogo completo de políticas todavía no están implementados.
 
 ```text
 [✓] Definición del problema
@@ -1004,13 +1019,14 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 [✓] Estructura inicial del repositorio
 [ ] Terraform bootstrap
 [ ] Service Accounts
-[ ] Integración Cloud Asset Inventory
-[ ] Storage collector
-[ ] Compute collector
-[ ] IAM collector
-[ ] Policy Engine
+[✓] Verificación backend de ADC y Cloud Asset Inventory
+[✓] Integración Cloud Asset Inventory
+[✓] Recolección inicial de Storage, Compute e IAM mediante Cloud Asset Inventory
+[✓] Motor inicial de cuatro reglas deterministas
+[✓] Laboratorio Floci desechable con escenarios vulnerable/seguro
+[ ] Catálogo ampliado de políticas / OPA
 [ ] Base de datos
-[✓] API local de referencia (contrato v1 simulado)
+[✓] API local de referencia (demo + evaluación GCP real)
 [ ] API productiva
 [✓] Landing pública y propuesta de valor del producto
 [✓] Flujo de acceso local, onboarding opcional y selección de espacio
@@ -1024,8 +1040,8 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 [ ] Alertas externas por correo o webhook
 [ ] CI/CD
 [ ] Security pipeline
-[ ] Validation Lab
-[ ] Testing
+[✓] Validation Lab inicial para el núcleo de detección
+[✓] Pruebas unitarias y prueba de integración local Floci
 ```
 
 ---

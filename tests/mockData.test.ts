@@ -5,6 +5,7 @@ import {
   INITIAL_FINDINGS,
   INITIAL_NOTIFICATIONS,
   INITIAL_PROJECTS,
+  INITIAL_RESOURCES,
   INITIAL_SCANS,
   SERVICE_DISTRIBUTIONS,
 } from '../src/data/mockData';
@@ -19,6 +20,7 @@ import { dashboardHash, parseProductRoute, productHash } from '../src/services/p
 test('el escenario inicial conserva el alcance académico acordado', () => {
   assert.equal(INITIAL_PROJECTS.length, 1);
   assert.equal(INITIAL_PROJECTS[0].resourceCount, 8);
+  assert.equal(INITIAL_RESOURCES.length, 8);
   assert.equal(INITIAL_FINDINGS.length, 4);
   assert.equal(CIS_BENCHMARKS.length, 4);
   assert.equal(INITIAL_PROJECTS[0].activeFindings, INITIAL_FINDINGS.length);
@@ -98,14 +100,14 @@ test('el contrato rechaza respuestas incompletas o versiones desconocidas', () =
 });
 
 test('el adaptador API falla de forma explícita cuando falta su URL', async () => {
-  const source = createCSPMDataSource('api', '');
+  const source = createCSPMDataSource('api', '', 'gcp');
   await assert.rejects(source.loadDashboard(), /VITE_CSPM_API_URL no está configurada/);
 });
 
 test('el adaptador API solicita únicamente el endpoint del backend y valida su respuesta', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    assert.equal(input, 'http://localhost:8000/api/v1/dashboard');
+    assert.equal(input, 'http://localhost:8000/api/v1/gcp/dashboard');
     assert.deepEqual(init?.headers, { Accept: 'application/json' });
     return new Response(JSON.stringify(createMockSnapshot()), {
       status: 200,
@@ -114,7 +116,7 @@ test('el adaptador API solicita únicamente el endpoint del backend y valida su 
   };
 
   try {
-    const source = createCSPMDataSource('api', 'http://localhost:8000/api/v1/');
+    const source = createCSPMDataSource('api', 'http://localhost:8000/api/v1/', 'gcp');
     const snapshot = await source.loadDashboard();
     assert.equal(source.kind, 'api');
     assert.equal(snapshot.projects[0].name, 'cinder-security-lab');

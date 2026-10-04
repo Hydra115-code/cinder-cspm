@@ -20,15 +20,18 @@ export const Sidebar: React.FC = () => {
     isSidebarCollapsed, 
     toggleSidebar, 
     findings,
+    cisBenchmarks,
     isLiveScanRunning,
     selectedProject,
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
     dataSourceKind,
     dataSourceStatus,
+    workspaceMode,
   } = useCSPM();
 
   const activeFindingsCount = findings.filter(f => f.status === 'OPEN' || f.status === 'INVESTIGATING').length;
+  const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
 
   const navItems: Array<{
     id: NavigationSection;
@@ -63,7 +66,7 @@ export const Sidebar: React.FC = () => {
       id: 'compliance',
       label: 'Cumplimiento',
       icon: <FileCheck2 className="w-4 h-4 shrink-0" />,
-      badge: '4 reglas',
+      badge: workspaceMode === 'gcp' ? `${cisBenchmarks.length} reglas` : '4 reglas',
     },
   ];
 
@@ -191,19 +194,19 @@ export const Sidebar: React.FC = () => {
             <div className="flex items-center justify-between text-[10px] text-neutral-400 font-mono">
               <span className="flex items-center gap-1.5 text-neutral-300">
                 <span className={`w-1.5 h-1.5 rounded-full ${dataSourceKind === 'mock' ? 'bg-sky-400' : dataSourceStatus === 'ready' ? 'bg-emerald-400' : 'bg-red-400'}`}></span>
-                {dataSourceKind === 'mock' ? 'Conexión de Google Cloud' : 'Backend de datos'}
+                {dataSourceKind === 'mock' ? 'Conexión pendiente' : isLocalLab ? 'Laboratorio Floci activo' : 'Google Cloud conectado'}
               </span>
-              <span className={`text-[9px] ${dataSourceKind === 'mock' ? 'text-neutral-400' : 'text-emerald-400'}`}>{dataSourceKind === 'mock' ? 'NO CONFIGURADA' : 'API'}</span>
+              <span className={`text-[9px] ${dataSourceKind === 'mock' ? 'text-neutral-400' : 'text-emerald-400'}`}>{dataSourceKind === 'mock' ? 'PRUEBA' : isLocalLab ? 'LOCAL' : 'API'}</span>
             </div>
             <p className="text-[10px] text-neutral-400 font-mono truncate">
-              {dataSourceKind === 'mock' ? 'Sin credenciales configuradas' : dataSourceStatus === 'ready' ? 'Contrato v1 disponible' : 'Fuente no disponible'}
+              {dataSourceKind === 'mock' ? 'Sin credenciales configuradas' : dataSourceStatus === 'ready' ? isLocalLab ? 'Escenario desechable disponible' : 'Inventario real disponible' : 'Fuente no disponible'}
             </p>
             <div className="flex gap-1 pt-0.5">
               <span className="text-[9px] px-1 py-0.2 rounded bg-neutral-900 text-neutral-400 font-mono">
                 solo lectura
               </span>
               <span className="text-[9px] px-1 py-0.2 rounded bg-neutral-900 text-neutral-400 font-mono">
-                cloudasset.viewer
+                {isLocalLab ? 'sin credenciales cloud' : 'cloudasset.viewer'}
               </span>
             </div>
             {dataSourceKind === 'mock' && (
@@ -213,8 +216,8 @@ export const Sidebar: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="flex justify-center" title="Conexión a Google Cloud no configurada">
-            <span className="w-2 h-2 rounded-full bg-sky-400"></span>
+          <div className="flex justify-center" title={isLocalLab ? 'Laboratorio Floci local' : workspaceMode === 'gcp' ? 'Google Cloud conectado' : 'Modo demostración: conexión a GCP pendiente'}>
+            <span className={`w-2 h-2 rounded-full ${workspaceMode === 'gcp' ? 'bg-emerald-400' : 'bg-sky-400'}`}></span>
           </div>
         )}
       </div>

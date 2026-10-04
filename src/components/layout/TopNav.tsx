@@ -12,8 +12,10 @@ export const TopNav: React.FC = () => {
     dataSourceKind,
     dataSourceStatus,
     selectedProject,
+    workspaceMode,
   } = useCSPM();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
 
   const profile = useMemo(() => {
     try {
@@ -95,7 +97,7 @@ export const TopNav: React.FC = () => {
           <span className={`w-1.5 h-1.5 rounded-full ${dataSourceStatus === 'loading' ? 'bg-neutral-400 animate-pulse' : dataSourceKind === 'mock' ? 'bg-sky-400' : 'bg-emerald-400'}`} />
           <span className="text-[11px] font-mono whitespace-nowrap sm:hidden">{dataSourceKind === 'mock' ? 'PRUEBA' : 'API'}</span>
           <span className="text-[11px] font-mono whitespace-nowrap hidden sm:inline">
-            {dataSourceKind === 'mock' ? 'PRUEBA · datos simulados' : 'API · backend intermedio'}
+            {isLocalLab ? 'FLOCI · laboratorio local' : workspaceMode === 'gcp' ? 'GCP · evaluación real' : dataSourceKind === 'mock' ? 'PRUEBA · datos simulados' : 'API · backend intermedio'}
           </span>
         </div>
 

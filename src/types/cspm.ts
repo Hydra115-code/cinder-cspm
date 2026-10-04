@@ -64,8 +64,21 @@ export interface GCPProject {
   environment: 'production' | 'staging' | 'multi-project';
   resourceCount: number;
   postureScore: number;
+  postureStatus: 'EVALUATED' | 'NOT_EVALUATED';
   activeFindings: number;
   criticalFindings: number;
+}
+
+export interface MonitoredResource {
+  id: string;
+  name: string;
+  type: string;
+  service: GCPService;
+  region: string;
+  findingsCount: number;
+  criticalCount: number;
+  status: 'COMPLIANT' | 'DRIFT_DETECTED' | 'EXPOSED' | 'NOT_EVALUATED';
+  lastScanned: string;
 }
 
 export interface ServiceDistribution {
@@ -107,4 +120,3 @@ export interface SecurityNotification {
   category: 'CRITICAL_RISK' | 'IAM_EXPOSURE' | 'SCAN_COMPLETED' | 'POLICY_DRIFT';
   ruleCode: string;
 }
-

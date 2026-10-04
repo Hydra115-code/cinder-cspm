@@ -15,6 +15,8 @@ import { LandingPage } from './components/product/LandingPage';
 import { LoginPage } from './components/product/LoginPage';
 import { OnboardingPage } from './components/product/OnboardingPage';
 import { ConnectionSetupPage } from './components/product/ConnectionSetupPage';
+import { LiveWorkspaceOverview } from './components/overview/LiveWorkspaceOverview';
+import { LiveScanSummary } from './components/scans/LiveScanSummary';
 import { parseProductRoute, productHash, type ProductRoute } from './services/productRoute';
 
 interface ErrorBoundaryState {
@@ -74,6 +76,7 @@ const DashboardContent: React.FC = () => {
     dataSourceStatus,
     dataSourceError,
     dataSourceKind,
+    workspaceMode,
     reloadDataSource,
   } = useCSPM();
 
@@ -97,7 +100,7 @@ const DashboardContent: React.FC = () => {
     );
   }
 
-  if (simulationMode === 'skeleton') {
+  if (workspaceMode === 'demo' && simulationMode === 'skeleton') {
     return (
       <ViewTransition transitionKey="skeleton">
         <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto animate-pulse">
@@ -118,7 +121,7 @@ const DashboardContent: React.FC = () => {
     );
   }
 
-  if (simulationMode === 'clean') {
+  if (workspaceMode === 'demo' && simulationMode === 'clean') {
     return (
       <ViewTransition transitionKey="clean">
         <div className="p-12 text-center max-w-xl mx-auto space-y-4 my-20 bg-[#0a0a0a] border border-neutral-800 rounded-xl">
@@ -136,7 +139,7 @@ const DashboardContent: React.FC = () => {
     );
   }
 
-  if (simulationMode === 'error') {
+  if (workspaceMode === 'demo' && simulationMode === 'error') {
     return (
       <ViewTransition transitionKey="error">
         <div className="p-12 text-center max-w-xl mx-auto space-y-4 my-20 bg-[#0a0a0a] border border-neutral-800 rounded-xl">
@@ -155,6 +158,11 @@ const DashboardContent: React.FC = () => {
   }
 
   const renderSection = () => {
+    if (workspaceMode === 'gcp') {
+      if (activeSection === 'overview') return <LiveWorkspaceOverview />;
+      if (activeSection === 'scans') return <LiveScanSummary />;
+    }
+
     switch (activeSection) {
       case 'overview':
         return <PostureOverview />;
@@ -237,6 +245,11 @@ export default function App() {
     navigate({ kind: 'dashboard', section: 'overview' });
   }, [navigate]);
 
+  const enterConnectedWorkspace = React.useCallback(() => {
+    window.localStorage.setItem('cinder:workspace-mode', 'gcp');
+    navigate({ kind: 'dashboard', section: 'resources' });
+  }, [navigate]);
+
   let content: React.ReactNode;
   switch (route.kind) {
     case 'landing':
@@ -270,6 +283,7 @@ export default function App() {
         <ConnectionSetupPage
           onBack={() => navigate({ kind: 'onboarding' })}
           onEnterDemo={enterDemo}
+          onEnterConnected={enterConnectedWorkspace}
         />
       );
       break;
