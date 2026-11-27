@@ -18,6 +18,7 @@ import {
   SERVICE_DISTRIBUTIONS,
   TREND_HISTORY,
 } from '../data/mockData';
+import { getWorkspaceHeaders } from './sessionContext';
 
 export type DataSourceKind = 'mock' | 'api';
 export type WorkspaceMode = 'demo' | 'gcp';
@@ -39,6 +40,7 @@ export interface CSPMDataSnapshot {
 export interface CSPMDataSource {
   readonly kind: DataSourceKind;
   loadDashboard(signal?: AbortSignal): Promise<CSPMDataSnapshot>;
+  runScan(signal?: AbortSignal): Promise<CSPMDataSnapshot>;
 }
 
 export class CSPMDataSourceError extends Error {
@@ -96,6 +98,10 @@ class MockCSPMDataSource implements CSPMDataSource {
     if (signal?.aborted) throw new DOMException('La carga fue cancelada.', 'AbortError');
     return createMockSnapshot();
   }
+
+  async runScan(signal?: AbortSignal): Promise<CSPMDataSnapshot> {
+    return this.loadDashboard(signal);
+  }
 }
 
 class ApiCSPMDataSource implements CSPMDataSource {
@@ -110,7 +116,23 @@ class ApiCSPMDataSource implements CSPMDataSource {
 
     const dashboardPath = this.workspaceMode === 'gcp' ? 'gcp/dashboard' : 'dashboard';
     const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/${dashboardPath}`, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...getWorkspaceHeaders() },
+      signal,
+    });
+    if (!response.ok) {
+      throw new CSPMDataSourceError(`El backend respondió HTTP ${response.status}.`, response.status);
+    }
+    return validateSnapshot(await response.json());
+  }
+
+  async runScan(signal?: AbortSignal): Promise<CSPMDataSnapshot> {
+    if (!this.baseUrl) {
+      throw new CSPMDataSourceError('VITE_CSPM_API_URL no está configurada.');
+    }
+    if (this.workspaceMode !== 'gcp') return this.loadDashboard(signal);
+    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/scans/run`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', ...getWorkspaceHeaders() },
       signal,
     });
     if (!response.ok) {

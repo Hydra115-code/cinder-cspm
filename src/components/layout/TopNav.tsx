@@ -2,6 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, House, LogOut, Menu, Search } from 'lucide-react';
 import { useCSPM } from '../../context/CSPMContext';
 import { SecurityNotificationsPanel } from './SecurityNotificationsPanel';
+import { clearAuthenticationSession } from '../../services/authSession';
+import {
+  getSelectedProjectId,
+  loadSessionContext,
+  selectProject,
+  type SessionOrganization,
+} from '../../services/sessionContext';
 
 export const TopNav: React.FC = () => {
   const { 
@@ -15,7 +22,21 @@ export const TopNav: React.FC = () => {
     workspaceMode,
   } = useCSPM();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [sessionOrganization, setSessionOrganization] = useState<SessionOrganization | null>(null);
   const isLocalLab = workspaceMode === 'gcp' && selectedProject.org.startsWith('Floci GCP');
+
+  React.useEffect(() => {
+    if (dataSourceKind !== 'api') return;
+    const controller = new AbortController();
+    void loadSessionContext(controller.signal).then((context) => {
+      const selectedId = window.localStorage.getItem('cinder:organization-id');
+      setSessionOrganization(
+        context.organizations.find((organization) => organization.id === selectedId)
+          ?? context.organizations[0],
+      );
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [dataSourceKind]);
 
   const profile = useMemo(() => {
     try {
@@ -117,7 +138,7 @@ export const TopNav: React.FC = () => {
             </div>
             <div className="max-w-32 leading-tight">
               <div className="truncate text-[11px] font-medium capitalize text-neutral-200">{profile.name}</div>
-              <div className="truncate font-mono text-[9px] text-neutral-500">Sesión de evaluación</div>
+              <div className="truncate font-mono text-[9px] text-neutral-500">{sessionOrganization ? `${sessionOrganization.role} · ${sessionOrganization.name}` : 'Sesión de evaluación'}</div>
             </div>
             <ChevronDown className="h-3 w-3 text-neutral-600" />
           </button>
@@ -125,10 +146,30 @@ export const TopNav: React.FC = () => {
             <div role="menu" className="absolute right-0 top-11 z-30 w-60 rounded-lg border border-neutral-800 bg-neutral-950 p-1.5 shadow-2xl">
               <div className="border-b border-neutral-800 px-2.5 py-2">
                 <p className="truncate text-[11px] text-neutral-300">{profile.email}</p>
-                <p className="mt-0.5 text-[9px] text-neutral-600">Autenticación local temporal</p>
+                <p className="mt-0.5 text-[9px] text-neutral-600">{sessionOrganization ? `${sessionOrganization.name} · ${sessionOrganization.role}` : 'Autenticación local temporal'}</p>
               </div>
+              {sessionOrganization && sessionOrganization.projects.length > 0 && (
+                <div className="border-b border-neutral-800 px-1 py-1.5">
+                  <p className="px-1.5 pb-1 font-mono text-[9px] uppercase tracking-wider text-neutral-600">Proyecto activo</p>
+                  {sessionOrganization.projects.map((projectId) => (
+                    <button
+                      key={projectId}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={getSelectedProjectId() === projectId}
+                      onClick={() => {
+                        selectProject(projectId);
+                        window.location.reload();
+                      }}
+                      className={`w-full rounded px-1.5 py-1.5 text-left font-mono text-[10px] ${getSelectedProjectId() === projectId ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200'}`}
+                    >
+                      {projectId}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button onClick={() => { window.location.hash = '#/'; }} role="menuitem" className="mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[11px] text-neutral-400 hover:bg-neutral-900 hover:text-white"><House className="h-3.5 w-3.5" /> Volver al sitio</button>
-              <button onClick={() => { window.localStorage.removeItem('cinder:preview-session'); window.location.hash = '#/login'; }} role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[11px] text-neutral-400 hover:bg-neutral-900 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Cerrar sesión local</button>
+              <button onClick={() => { clearAuthenticationSession(); window.location.hash = '#/login'; }} role="menuitem" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[11px] text-neutral-400 hover:bg-neutral-900 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Cerrar sesión</button>
             </div>
           )}
         </div>

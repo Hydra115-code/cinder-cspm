@@ -1,0 +1,59 @@
+\DocumentMetadata{}
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.54cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{pdflscape}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{csquotes}
+\usepackage[style=apa,backend=biber]{biblatex}
+
+\addbibresource{bibliografia.bib}
+\graphicspath{{imagenes/}}
+\doublespacing
+\setlength{\parskip}{4pt}
+
+\definecolor{codebackground}{HTML}{F5F7FA}
+\definecolor{codeborder}{HTML}{CBD5E1}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebackground},
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\input{portada}
+\newpage
+\tableofcontents
+\newpage
+
+\input{planteamiento_del_problema}
+\input{justificacion}
+\input{hipotesis}
+\input{objetivos}
+\input{marcos_de_investigacion}
+\input{metodologia}
+\input{recursos_alcance_limitaciones}
+\input{cronograma}
+
+\newpage
+\printbibliography[title={Referencias}]
+
+\end{document}

@@ -1,0 +1,400 @@
+\section{Metodología}
+
+La investigación fue aplicada, tecnológica y experimental. La unidad de análisis fue la
+configuración observable de un activo cloud durante un escaneo. El desarrollo siguió un
+modelo iterativo e incremental: cada acción produjo un artefacto comprobable antes de
+incorporar el siguiente componente. La narración metodológica se organiza por la acción
+técnica ejecutada y no por fases temporales, de modo que cada apartado expone propósito,
+procedimiento, artefacto generado y criterio de verificación.
+
+\subsection{Análisis de requerimientos}
+
+Se delimitó el sistema a operaciones de lectura. Los resultados mínimos definidos fueron
+inventario, hallazgos, evidencia, historial y alertas. Se separaron tres orígenes de datos:
+una demostración simulada para evaluar la experiencia de usuario, Floci para reproducir
+configuraciones desechables y Google Cloud Platform (GCP) para la comprobación mediante
+servicios oficiales.
+
+Las restricciones establecidas fueron no almacenar credenciales en el navegador, no
+modificar automáticamente los recursos auditados, conservar evidencia por hallazgo y
+distinguir visualmente el origen de los datos. La comprobación de esta acción consistió en
+revisar el contrato de datos y los flujos de conexión antes de implementar las reglas.
+
+\subsection{Diseño de la arquitectura}
+
+La interfaz se construyó con React 19, TypeScript y Vite. La interfaz de programación de
+aplicaciones (API) se implementó con Express y TypeScript. PostgreSQL conserva snapshots y
+estados. Los conectores de Cloud Asset
+Inventory y Floci implementan una interfaz común, por lo que el motor no depende del
+origen de la configuración.
+
+El frontend consume el contrato \texttt{CSPMDataSnapshot}, donde CSPM significa
+\textit{Cloud Security Posture Management} o gestión de la postura de seguridad en la
+nube; no utiliza bibliotecas de GCP ni
+recibe credenciales. La calidad del proyecto se verificó con tipado estático, pruebas y
+compilación. El Código~\ref{lst:quality-checks} muestra los comandos utilizados para esta
+comprobación:
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Comandos de comprobación estática, pruebas y compilación.},label={lst:quality-checks}]
+pnpm lint
+pnpm test
+pnpm build
+\end{lstlisting}
+
+La Figura~\ref{fig:arquitectura-cinder} resume la separación de responsabilidades. El
+navegador sólo consume notación de objetos de JavaScript (JavaScript Object Notation,
+JSON) de la API; las credenciales predeterminadas de la aplicación (Application Default
+Credentials, ADC) permanecen en el host del
+backend. Ambos conectores producen el mismo tipo de colección, por lo que el motor de
+detección, la persistencia y la interfaz no requieren bifurcaciones por proveedor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../../output/diagrams/cinder-arquitectura.png}
+\caption{Arquitectura lógica implementada en Cinder-CSPM.}
+\label{fig:arquitectura-cinder}
+\end{figure}
+
+El contrato común se formalizó mediante una interfaz con tres operaciones: descubrimiento,
+recolección de seguridad y verificación de conexión. Esta decisión permite sustituir el
+origen de datos sin alterar el motor ni el contrato de salida. El
+Código~\ref{lst:connector-contract} presenta la firma mínima compartida; la implementación
+completa se encuentra en
+\href{https://github.com/Hydra115-code/cinder-cspm/blob/main/server/gcp/cloudAsset.ts}{\texttt{server/gcp/cloudAsset.ts}}.
+
+\begin{lstlisting}[language=TypeScript,caption={Contrato común de los conectores de infraestructura.},label={lst:connector-contract}]
+export interface GCPConnector {
+  discoverAssets(limit?: number): Promise<GCPAssetDiscovery>;
+  collectSecurityAssets(): Promise<GCPSecurityCollection>;
+  verifyConnection(limit?: number): Promise<GCPConnectionResult>;
+}
+\end{lstlisting}
+
+\subsection{Conexión de sólo lectura con Google Cloud}
+
+El entorno se autenticó mediante ADC. El token generado permanece bajo la administración
+de \texttt{gcloud} y no se copia al archivo \texttt{.env}. El
+Código~\ref{lst:gcp-adc-commands} documenta la autenticación, la asignación del proyecto de
+cuota y la habilitación de Cloud Asset Inventory \parencite{googleAdc,googleAsset}.
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Autenticación ADC y habilitación de Cloud Asset Inventory.},label={lst:gcp-adc-commands}]
+gcloud auth application-default login
+gcloud auth application-default set-quota-project cinder-security-lab
+gcloud services enable cloudasset.googleapis.com \
+  --project=cinder-security-lab
+\end{lstlisting}
+
+El backend configura el proyecto, el alcance y el conector. El punto de acceso
+\path{/api/v1/gcp/connection} comprueba permisos y disponibilidad. La ruta
+\path{/api/v1/gcp/dashboard} recopila activos, ejecuta reglas, persiste el resultado y
+devuelve un snapshot compatible con la interfaz.
+
+Cloud Asset Inventory se consultó dos veces sobre el mismo conjunto de tipos: primero con
+\texttt{RESOURCE} para recuperar configuración y ubicación, y después con
+\texttt{IAM\_POLICY} para recuperar asignaciones de gestión de identidades y accesos
+(Identity and Access Management, IAM). Un mapa indexado por tipo y
+nombre canónico reunió ambas respuestas sin perder el vínculo entre activo y política. Se
+tradujeron errores de autenticación, autorización, proyecto inexistente y alcance inválido
+a códigos públicos controlados, evitando exponer detalles internos de la biblioteca.
+
+\subsection{Normalización y motor de detección}
+
+Las respuestas de GCP y Floci se transformaron a una representación común que conserva
+nombre canónico, tipo, ubicación, configuración y política IAM. Después se ejecutaron las
+reglas de la Tabla~\ref{tab:reglas-implementadas}.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash\ttfamily}p{3.0cm} >{\raggedright\arraybackslash}p{2.0cm} X >{\raggedright\arraybackslash}p{1.5cm}}
+\toprule
+\textbf{Regla} & \textbf{Servicio} & \textbf{Condición observada} & \textbf{Nivel} \\
+\midrule
+GCP-STORAGE-002 & Storage & \texttt{allUsers} o \texttt{allAuthenticatedUsers} en IAM. & Crítico \\
+GCP-FIREWALL-001 & Compute & Protocolo de control de transmisión (TCP), puertos 22 o 3389, desde \texttt{0.0.0.0/0} o \texttt{::/0}. & Alto \\
+GCP-IAM-009 & IAM & Cuenta de servicio con \texttt{roles/owner} o \texttt{roles/editor}. & Alto \\
+GCP-DISK-004 & Compute & Disco sin clave de cifrado administrada por el cliente (CMEK) declarada; control académico condicionado. & Medio \\
+\bottomrule
+\end{tabularx}
+\caption{Reglas deterministas implementadas.}
+\label{tab:reglas-implementadas}
+\end{table}
+
+Cada hallazgo recibió evidencia serializada y una recomendación, pero mantuvo la
+remediación automática deshabilitada. La salida esperada se definió antes de ejecutar los
+escenarios: cuatro hallazgos para el escenario vulnerable y cero para el seguro.
+
+La identidad del hallazgo se calculó con el algoritmo hash seguro de 256 bits
+(Secure Hash Algorithm 256-bit, SHA-256) sobre regla, nombre canónico del activo y
+evidencia normalizada. Sólo se conservan 16 caracteres hexadecimales del digest para formar
+un identificador legible. Este esquema mantiene la misma identidad entre escaneos mientras
+la condición no cambie y habilita la deduplicación tanto en base de datos como en webhook.
+El Código~\ref{lst:stable-id} reproduce la operación central; el motor completo y las cuatro
+reglas pueden consultarse en
+\href{https://github.com/Hydra115-code/cinder-cspm/blob/main/server/detection/engine.ts}{\texttt{server/detection/engine.ts}}.
+
+\begin{lstlisting}[language=TypeScript,caption={Generación determinista del identificador de hallazgo.},label={lst:stable-id}]
+const stableFindingId = (
+  ruleId: string,
+  assetName: string,
+  evidence: string,
+): string =>
+  `fnd-${createHash('sha256')
+    .update(`${ruleId}:${assetName}:${evidence}`)
+    .digest('hex')
+    .slice(0, 16)}`;
+\end{lstlisting}
+
+El ciclo completo del escaneo quedó definido por seis transformaciones verificables:
+
+\begin{enumerate}
+  \item Validar configuración y establecer el alcance \texttt{projects/<project-id>}.
+  \item Recolectar configuración e IAM mediante el conector seleccionado.
+  \item Normalizar los activos bajo \texttt{GCPSecurityCollection}.
+  \item Ejecutar las reglas y construir evidencia con identidad estable.
+  \item Convertir el resultado a \texttt{CSPMDataSnapshot} y persistirlo.
+  \item Despachar alertas elegibles y devolver el snapshot con historial a la interfaz.
+\end{enumerate}
+
+\subsection{Laboratorio local con Floci}
+
+Floci se integró para repetir pruebas sin publicar infraestructura insegura. El adaptador
+consulta Storage, Compute, IAM y Resource Manager en el endpoint local. Amazon Web
+Services (AWS) se utilizó
+como prueba de humo; el catálogo actual evalúa recursos GCP.
+El Código~\ref{lst:floci-commands} reúne los comandos empleados para iniciar el laboratorio,
+comprobar ambos emuladores, cargar el escenario vulnerable y ejecutar la prueba de
+detección.
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Inicio y validación del laboratorio Floci.},label={lst:floci-commands}]
+pnpm floci:start
+pnpm floci:smoke
+pnpm floci:scenario:vulnerable
+pnpm test:floci
+\end{lstlisting}
+
+La comprobación exigió respuesta de ambos emuladores y la transición correcta entre los
+escenarios vulnerable y seguro. Floci no se trató como sustituto de GCP porque no reproduce
+la totalidad de permisos, errores, cuotas y respuestas del proveedor.
+
+\subsection{Persistencia e historial}
+
+PostgreSQL 17 se ejecutó en un contenedor local. Se aplicaron migraciones versionadas para
+proyectos, escaneos, recursos, hallazgos, snapshots y entregas de alertas. Si un hallazgo
+dejó de aparecer, se actualizó a \texttt{RESOLVED} en lugar de eliminar su evidencia. El
+Código~\ref{lst:postgres-commands} muestra el inicio del servicio, la aplicación de las
+migraciones y la prueba de persistencia.
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Inicio, migración y comprobación de PostgreSQL.},label={lst:postgres-commands}]
+pnpm db:start
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+  pnpm db:migrate
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+  pnpm test:postgres
+\end{lstlisting}
+
+La comprobación consistió en ejecutar dos escaneos sucesivos y verificar que el historial
+conservara la transición de hallazgos abiertos a resueltos.
+
+El registro se ejecutó dentro de una transacción. Las tablas de proyecto, ejecución,
+recursos y hallazgos se actualizaron con operaciones idempotentes. Después se marcaron como
+\texttt{RESOLVED} los hallazgos previamente abiertos que no aparecieron en el conjunto
+observado, y finalmente se almacenó el snapshot completo. Cualquier error produjo
+\texttt{ROLLBACK}; por ello no se publica un historial parcialmente escrito.
+
+La Figura~\ref{fig:modelo-datos} presenta las relaciones lógicas del esquema. El proyecto
+es la raíz de aislamiento; una ejecución produce observaciones de recursos y hallazgos,
+mientras que la tabla asociativa conserva qué hallazgos aparecieron en cada escaneo. Las
+entregas de alerta se vinculan al hallazgo y a la ejecución que originó el evento. La
+Tabla~\ref{tab:tablas-postgresql} especifica a qué entidad corresponde cada tabla y qué
+información conserva.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{../../output/diagrams/cinder-modelo-persistencia.png}
+\caption{Modelo lógico de persistencia e historial.}
+\label{fig:modelo-datos}
+\end{figure}
+
+\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{5.6cm}}
+\caption{Correspondencia y responsabilidad de las tablas PostgreSQL.}\label{tab:tablas-postgresql}\\
+\toprule
+\textbf{Tabla} & \textbf{Corresponde a} & \textbf{Información conservada} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{r}{\textit{Tabla~\ref{tab:tablas-postgresql} (continuación)}}\\
+\toprule
+\textbf{Tabla} & \textbf{Corresponde a} & \textbf{Información conservada} \\
+\midrule
+\endhead
+\path{cspm_schema_migrations} & Versionado del esquema & Número de migración aplicada y fecha de ejecución. \\
+\addlinespace
+\path{cspm_projects} & Proyecto auditado & Identidad, nombre, organización, entorno y origen de datos del proyecto. \\
+\addlinespace
+\path{cspm_scan_runs} & Ejecución de escaneo & Alcance, disparador, estado, métricas, duración y resultado completo de cada evaluación. \\
+\addlinespace
+\path{cspm_resources} & Recurso cloud observado & Estado más reciente, servicio, ubicación, conteos de hallazgos y primera y última observación. \\
+\addlinespace
+\path{cspm_findings} & Hallazgo de seguridad & Regla, severidad, evidencia, remediación, estado y marcas temporales del hallazgo. \\
+\addlinespace
+\path{cspm_scan_findings} & Relación escaneo-hallazgo & Asociación histórica que registra qué hallazgos fueron observados en cada escaneo. \\
+\addlinespace
+\path{cspm_snapshot_history} & Snapshot histórico & Contrato completo \texttt{CSPMDataSnapshot} generado por una ejecución. \\
+\addlinespace
+\path{cspm_alert_deliveries} & Entrega de alerta webhook & Reserva de evento, intentos, estado HTTP, error, estado final y fecha de entrega. \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+Las definiciones completas del esquema se encuentran en las rutas
+\path{server/persistence/migrations/001_initial.sql} y
+\path{server/persistence/migrations/002_alert_deliveries.sql} del repositorio.
+
+\subsection{Interfaz y experiencia de usuario}
+
+Se implementaron landing, acceso demostrativo, onboarding interactivo y vistas de resumen,
+recursos, hallazgos, escaneos y cumplimiento. La interfaz identifica si los datos proceden
+de la demostración, Floci o GCP real. Las métricas incluyen alcance y evidencia para evitar
+presentar puntuaciones sin contexto.
+
+El diseño se revisó en resoluciones desde 320 hasta 1920 píxeles. Las animaciones de
+aparición por desplazamiento respetan \texttt{prefers-reduced-motion}. También se
+comprobaron navegación por teclado, estados de carga, mensajes de error y ausencia de
+desbordamiento horizontal.
+
+La Figura~\ref{fig:interfaz-metodologica} documenta la verificación visual realizada sobre
+la vista de resumen a pantalla completa. En esta comprobación se revisaron la identificación
+del origen Floci, el alcance del proyecto, la navegación principal y la presentación
+simultánea de recursos, hallazgos y reglas ejecutadas. La captura se incorpora como registro
+del procedimiento de validación de la interfaz y no como exposición de resultados del
+experimento.
+
+\clearpage
+\begin{landscape}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{../../output/diagrams/cinder-resumen-1920x1080.png}
+\caption{Verificación metodológica de la vista de resumen conectada al laboratorio Floci.}
+\label{fig:interfaz-metodologica}
+\end{figure}
+\end{landscape}
+\clearpage
+
+\subsection{Alertamiento por webhook}
+
+El despachador envía hallazgos nuevos que alcanzan el umbral configurado. El canal admite
+token Bearer opcional, tiempo máximo y reintentos. PostgreSQL conserva los intentos y
+proporciona deduplicación durable. El Código~\ref{lst:webhook-commands} inicia el receptor,
+configura el umbral de severidad y ejecuta las pruebas del canal.
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Configuración y prueba del canal webhook.},label={lst:webhook-commands}]
+pnpm webhook:receiver
+CINDER_ALERT_WEBHOOK_URL=http://127.0.0.1:3200/cinder \
+CINDER_ALERT_MIN_SEVERITY=HIGH pnpm api:floci
+pnpm test:webhook
+\end{lstlisting}
+
+El criterio de comprobación fue recibir una respuesta satisfactoria del protocolo de
+transferencia de hipertexto (Hypertext Transfer Protocol, HTTP), identificada por un código
+2xx, para una alerta crítica y dos
+altas, registrar cero fallos y no reenviar un hallazgo confirmado.
+
+El localizador uniforme de recursos (Uniform Resource Locator, URL) del webhook se validó
+antes de crear el despachador. El protocolo seguro de transferencia de hipertexto
+(Hypertext Transfer Protocol Secure, HTTPS) es obligatorio fuera de loopback y se rechazan
+credenciales embebidas en la URL. Cada envío emplea tiempo máximo, encabezado de identidad
+de evento y reintentos únicamente para desconexión, HTTP 408, 429 o
+respuestas 5xx. Una reserva durable en PostgreSQL impide que dos evaluaciones envíen de
+nuevo el mismo evento confirmado.
+
+La implementación completa del despachador se encuentra en la ruta
+\path{server/alerts/webhookAlerts.ts} del repositorio.
+
+\subsection{Ejecución integral y medición}
+
+Se preparó un comando para iniciar PostgreSQL, aplicar migraciones, levantar Floci, cargar
+el escenario vulnerable y ejecutar webhook, API y frontend. El
+Código~\ref{lst:demo-command} presenta el punto de entrada integral:
+
+\begin{lstlisting}[language=bash,style=commandblock,caption={Inicio integral del entorno de demostración.},label={lst:demo-command}]
+pnpm demo
+\end{lstlisting}
+
+El script completo está disponible en
+\href{https://github.com/Hydra115-code/cinder-cspm/blob/main/scripts/demo.sh}{\texttt{scripts/demo.sh}}. El repositorio
+general del proyecto, utilizado como referencia para el código que excede los fragmentos
+incluidos en este documento, se encuentra en
+\url{https://github.com/Hydra115-code/cinder-cspm.git}.
+
+La Figura~\ref{fig:ejecucion-metodologica} documenta el estado operativo obtenido al
+ejecutar el procedimiento integral. La captura permite comprobar el origen Floci, el
+alcance \texttt{projects/floci-local}, el estado completado y la cantidad de reglas
+ejecutadas. Se utiliza como evidencia de ejecución del método, no como sustituto de las
+métricas de detección.
+
+Los instrumentos de recolección fueron respuestas JSON, salida de pruebas, logs sin
+secretos, snapshots PostgreSQL y capturas de la interfaz realizadas a 1920 por 1080
+píxeles. Para cada caso se registraron resultado esperado, resultado observado, severidad
+y estado.
+
+Antes de ejecutar el motor se definió la matriz metodológica de la
+Tabla~\ref{tab:matriz-pruebas-metodologia}. Esta especifica las configuraciones controladas,
+la regla que debía evaluarlas y la salida esperada. La separación entre definición previa
+y observación posterior evitó modificar el criterio de aceptación después de conocer el
+resultado.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.35cm} X >{\raggedright\arraybackslash\ttfamily}p{3.1cm} >{\raggedright\arraybackslash}p{2.4cm}}
+\toprule
+\textbf{Caso} & \textbf{Configuración preparada} & \textbf{Regla evaluada} & \textbf{Resultado esperado} \\
+\midrule
+VAL-01 & Bucket con el miembro público \texttt{allUsers} en su política IAM. & GCP-STORAGE-002 & Un hallazgo crítico. \\
+VAL-02 & Regla de firewall con acceso SSH desde \texttt{0.0.0.0/0}. & GCP-FIREWALL-001 & Un hallazgo alto. \\
+VAL-03 & Cuenta de servicio con el rol básico \texttt{roles/editor}. & GCP-IAM-009 & Un hallazgo alto. \\
+VAL-04 & Disco persistente sin clave CMEK declarada. & GCP-DISK-004 & Un hallazgo medio. \\
+VAL-05 & Los cuatro controles anteriores configurados en estado seguro. & Las cuatro reglas & Cero hallazgos. \\
+\bottomrule
+\end{tabularx}
+\caption{Matriz metodológica de casos de prueba y resultados esperados.}
+\label{tab:matriz-pruebas-metodologia}
+\end{table}
+
+Las expresiones empleadas no constituyen una métrica propuesta por Cinder. Se adoptaron la
+precisión y la recuperación o \textit{recall}, denominada sensibilidad en este informe,
+porque son medidas estándar para evaluar detectores binarios. El informe NIST SP 500-341
+las utiliza para medir herramientas que detectan vulnerabilidades y define las mismas
+relaciones entre verdaderos positivos, falsos positivos y falsos negativos
+\parencite{nistSate2023}. La fuente puede consultarse directamente en
+\href{https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.500-341.pdf}{NIST SP 500-341}.
+
+En Cinder, un verdadero positivo (VP) correspondió a uno de los casos inseguros VAL-01 a
+VAL-04 de la Tabla~\ref{tab:matriz-pruebas-metodologia} detectado por la regla prevista. Un
+falso positivo (FP) correspondió a un hallazgo reportado durante el caso seguro VAL-05. Un
+falso negativo (FN) correspondió a un caso inseguro VAL-01 a VAL-04 que la regla prevista
+no detectó. Con estas
+definiciones, la precisión expresa qué proporción de los hallazgos reportados fue correcta,
+mientras que la sensibilidad expresa qué proporción de las condiciones inseguras preparadas
+fue detectada. Las métricas se calcularon como:
+
+\[
+\text{Precisión}=\frac{VP}{VP+FP}, \qquad
+\text{Sensibilidad}=\frac{VP}{VP+FN}.
+\]
+
+Los resultados de demo, Floci y GCP se analizaron por separado para no presentar un
+resultado del emulador como evidencia completa del comportamiento del proveedor.
+
+La Figura~\ref{fig:flujo-validacion} relaciona el escenario controlado con la decisión de
+seguridad. El mismo procedimiento se ejecutó primero con la configuración vulnerable y
+después con la segura para observar aparición y resolución sin cambiar el catálogo de
+reglas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../../output/diagrams/cinder-flujo-validacion.png}
+\caption{Flujo reproducible de validación del núcleo de detección.}
+\label{fig:flujo-validacion}
+\end{figure}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { ProductBrand } from './ProductBrand';
+import { renderGoogleSignInButton } from '../../services/authSession';
 
 const CloudSecurityModel = React.lazy(() => import('./CloudSecurityModel').then((module) => ({
   default: module.CloudSecurityModel,
@@ -12,16 +13,21 @@ interface LoginPageProps {
   onDemo: () => void;
 }
 
-const GoogleLogo: React.FC = () => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4">
-    <path fill="#4285F4" d="M21.6 12.23c0-.74-.07-1.45-.19-2.14H12v4.05h5.38a4.6 4.6 0 0 1-2 3.02v2.63h3.24c1.9-1.75 2.98-4.33 2.98-7.56Z" />
-    <path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.24-2.63c-.9.6-2.05.96-3.38.96-2.6 0-4.81-1.76-5.6-4.13H3.05v2.7A10 10 0 0 0 12 22Z" />
-    <path fill="#FBBC05" d="M6.4 13.77A6 6 0 0 1 6.09 12c0-.61.1-1.2.3-1.77v-2.7H3.06A10 10 0 0 0 2 12c0 1.61.39 3.14 1.06 4.47l3.34-2.7Z" />
-    <path fill="#EA4335" d="M12 6.1c1.47 0 2.79.5 3.82 1.5l2.87-2.87A9.62 9.62 0 0 0 12 2a10 10 0 0 0-8.94 5.53l3.34 2.7C7.2 7.86 9.4 6.1 12 6.1Z" />
-  </svg>
-);
+export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onContinue, onDemo }) => {
+  const googleButton = React.useRef<HTMLDivElement>(null);
+  const [authenticationError, setAuthenticationError] = React.useState<string | null>(null);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? '';
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onDemo }) => {
+  React.useEffect(() => {
+    if (!googleClientId || !googleButton.current) return;
+    void renderGoogleSignInButton(
+      googleButton.current,
+      googleClientId,
+      ({ email }) => onContinue(email),
+      setAuthenticationError,
+    );
+  }, [googleClientId, onContinue]);
+
   return (
     <div className="min-h-screen bg-black text-neutral-100">
       <header className="h-16 border-b border-neutral-900">
@@ -65,10 +71,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onDemo }) => {
 
             <div className="my-7 flex items-center gap-3"><div className="h-px flex-1 bg-neutral-900" /><span className="text-[11px] text-neutral-500">Acceso para equipos</span><div className="h-px flex-1 bg-neutral-900" /></div>
 
-            <button type="button" disabled className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs font-medium text-neutral-400">
-              <GoogleLogo /> Continuar con Google · Próximamente
-            </button>
-            <p className="mt-4 text-pretty text-center text-[11px] leading-5 text-neutral-500">El acceso autenticado se habilitará cuando la integración de identidad esté disponible.</p>
+            {googleClientId ? (
+              <div ref={googleButton} className="flex min-h-11 w-full items-center justify-center overflow-hidden rounded-lg" aria-label="Continuar con Google" />
+            ) : (
+              <div className="flex w-full items-center justify-center rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs text-neutral-500">
+                Inicio con Google no configurado
+              </div>
+            )}
+            {authenticationError && <p role="alert" className="mt-4 text-pretty text-center text-[11px] leading-5 text-red-300">{authenticationError}</p>}
+            <p className="mt-4 text-pretty text-center text-[11px] leading-5 text-neutral-500">Cinder utiliza el token únicamente durante esta sesión y el backend valida su firma antes de permitir acceso.</p>
           </div>
         </section>
       </main>

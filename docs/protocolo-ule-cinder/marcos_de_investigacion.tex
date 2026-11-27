@@ -1,0 +1,50 @@
+\section{Marco teórico, conceptual y referencial}
+
+\subsection{Marco teórico}
+
+La postura de seguridad cloud representa el estado observable de configuraciones,
+controles y permisos en un momento determinado. Una plataforma CSPM obtiene ese estado,
+lo compara con políticas y produce hallazgos accionables. Este ciclo debe repetirse porque
+la infraestructura cambia y una configuración previamente aceptable puede desviarse con
+el tiempo \parencite{jimmy2023}.
+
+El principio de mínimo privilegio establece que cada identidad debe conservar únicamente
+los permisos necesarios. La reducción automática o asistida de privilegios es un problema
+vigente debido a la acumulación de permisos no utilizados y al cambio continuo de las
+necesidades operativas \parencite{dantoni2024}. En Cinder, este principio se aplica tanto
+al acceso del conector como a la detección de roles primitivos asignados a cuentas de
+servicio.
+
+La evaluación se apoya en reglas deterministas. Para una misma representación normalizada
+de un recurso y una misma versión del catálogo, el motor produce el mismo resultado. Esta
+propiedad favorece la repetibilidad experimental, la trazabilidad y las pruebas unitarias.
+
+\subsection{Marco conceptual}
+
+\begin{description}
+  \item[CSPM:] disciplina y categoría de software orientada al descubrimiento continuo de
+  configuraciones inseguras y desviaciones de cumplimiento en infraestructura cloud.
+  \item[Activo cloud:] recurso identificable, como un bucket, disco, regla de firewall o
+  política IAM, cuya configuración puede ser recopilada y evaluada.
+  \item[Hallazgo:] registro de una condición que incumple una regla; incluye identificador,
+  recurso, severidad, evidencia, estado y recomendación.
+  \item[Cloud Asset Inventory:] servicio de GCP utilizado para enumerar y consultar
+  metadatos de recursos dentro de un alcance autorizado.
+  \item[ADC:] mecanismo mediante el cual las bibliotecas de Google localizan credenciales
+  para una aplicación sin incorporarlas al código fuente.
+  \item[Floci:] emulador local empleado para construir escenarios desechables de AWS y GCP.
+  En este proyecto valida integración y reglas, pero no sustituye una prueba final en GCP.
+  \item[Webhook:] solicitud HTTP saliente que comunica un hallazgo a otro sistema usando
+  un contrato JSON definido.
+  \item[Deduplicación:] mecanismo que impide reenviar un hallazgo ya entregado mientras su
+  identidad estable no cambie.
+\end{description}
+
+\subsection{Marco referencial}
+
+Los CIS Benchmarks constituyen la referencia de configuración segura utilizada para
+orientar el catálogo inicial \parencite{cisgcp}. Google Cloud documenta el inventario de
+activos, el modelo IAM y el uso de ADC \parencite{googleasset,googleadc}. La investigación
+previa sobre CSPM proporciona el marco de comparación para la evaluación continua y los
+escenarios multi-nube \parencite{leaua2024}. Cinder adopta estas referencias con un alcance
+explícito de cuatro controles; no presenta sus resultados como una certificación completa.

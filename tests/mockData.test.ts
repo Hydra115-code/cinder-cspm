@@ -125,6 +125,25 @@ test('el adaptador API solicita únicamente el endpoint del backend y valida su 
   }
 });
 
+test('la ejecución real utiliza POST y devuelve el snapshot producido', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    assert.equal(input, 'http://localhost:8000/api/v1/scans/run');
+    assert.equal(init?.method, 'POST');
+    return new Response(JSON.stringify(createMockSnapshot()), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const source = createCSPMDataSource('api', 'http://localhost:8000/api/v1/', 'gcp');
+    const snapshot = await source.runScan();
+    assert.equal(snapshot.schemaVersion, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('el flujo público y el dashboard tienen rutas estables y compatibles', () => {
   assert.deepEqual(parseProductRoute(''), { kind: 'landing' });
   assert.deepEqual(parseProductRoute('#/login'), { kind: 'login' });

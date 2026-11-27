@@ -1,6 +1,12 @@
 import type { CSPMDataSnapshot } from '../../src/services/cspmDataSource';
 import { RESEARCH_PROTOCOL_METADATA } from '../../src/data/mockData';
-import type { GCPService, MonitoredResource, ServiceDistribution } from '../../src/types/cspm';
+import type {
+  Finding,
+  GCPService,
+  MonitoredResource,
+  SecurityNotification,
+  ServiceDistribution,
+} from '../../src/types/cspm';
 import type { GCPDiscoveredAsset } from '../../src/types/gcpConnection';
 import type { GCPAssetDiscovery } from './cloudAsset';
 import { toCISRequirements, type DetectionResult } from '../detection/engine';
@@ -65,6 +71,25 @@ const createServiceDistributions = (resources: MonitoredResource[]): ServiceDist
   }));
 };
 
+const createNotifications = (findings: Finding[], scanId: string): SecurityNotification[] =>
+  findings
+    .filter((finding) => finding.severity === 'CRITICAL' || finding.severity === 'HIGH')
+    .map((finding) => ({
+      id: `notification-${finding.id}`,
+      findingId: finding.id,
+      scanId,
+      title: finding.title,
+      description: finding.description,
+      resource: finding.targetResource,
+      severity: finding.severity,
+      timestamp: finding.detectedAt,
+      isRead: false,
+      category: finding.severity === 'CRITICAL'
+        ? 'CRITICAL_RISK'
+        : finding.service === 'IAM & Service Accounts' ? 'IAM_EXPOSURE' : 'POLICY_DRIFT',
+      ruleCode: finding.ruleId,
+    }));
+
 export const createLiveSnapshot = (discovery: GCPAssetDiscovery, detection?: DetectionResult): CSPMDataSnapshot => {
   const resources = discovery.assets
     .map((asset) => toMonitoredResource(asset, discovery.discoveredAt, detection))
@@ -78,6 +103,7 @@ export const createLiveSnapshot = (discovery: GCPAssetDiscovery, detection?: Det
     ? Math.round((compliantControls.length / applicableControls.length) * 100)
     : 0;
   const isFloci = discovery.source === 'floci-gcp';
+  const scanId = `${detection ? 'assessment' : 'discovery'}-${Date.parse(completedAt)}`;
 
   return {
     schemaVersion: 1,
@@ -96,7 +122,7 @@ export const createLiveSnapshot = (discovery: GCPAssetDiscovery, detection?: Det
     resources,
     findings,
     scans: [{
-      id: `${detection ? 'assessment' : 'discovery'}-${Date.parse(completedAt)}`,
+      id: scanId,
       name: detection ? 'Evaluación de configuración GCP' : 'Descubrimiento de recursos GCP',
       trigger: isFloci
         ? detection ? 'APIs emuladas por Floci + motor de reglas' : 'APIs emuladas por Floci'
@@ -111,7 +137,7 @@ export const createLiveSnapshot = (discovery: GCPAssetDiscovery, detection?: Det
       status: 'COMPLETED',
       completedAt,
     }],
-    notifications: [],
+    notifications: createNotifications(findings, scanId),
     serviceDistributions: createServiceDistributions(resources),
     trendHistory: [],
     cisBenchmarks: detection ? toCISRequirements(detection) : [],

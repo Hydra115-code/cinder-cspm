@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="912" viewBox="40 110 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Modelo de persistencia de Cinder CSPM</title>
+  <desc id="desc">Entidades PostgreSQL y relaciones implementadas por las migraciones iniciales.</desc>
+  <defs>
+    <style>
+      .title{font:700 38px Inter,Arial,sans-serif;fill:#10243e}.subtitle{font:400 18px Inter,Arial,sans-serif;fill:#5d6b7b}.boxTitle{font:700 18px Inter,Arial,sans-serif;fill:#fff}
+      .field{font:400 13px 'IBM Plex Mono',Consolas,monospace;fill:#31445a}.key{font:700 12px Inter,Arial,sans-serif;fill:#2f6fed}.rel{font:700 12px Inter,Arial,sans-serif;fill:#52657b}
+      .connector{stroke:#7f90a3;stroke-width:2.3;fill:none}.junction{fill:#fff;stroke:#7f90a3;stroke-width:2}
+    </style>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#10243e" flood-opacity=".09"/></filter>
+  </defs>
+  <rect width="1700" height="1050" fill="#f7f9fc"/>
+  <g class="connector">
+    <path d="M390 290H435V224H490"/><path d="M390 290H435V470H490"/><path d="M390 290H435V730H490"/>
+    <path d="M800 470H830V200H900"/><path d="M800 470H900"/><path d="M800 470H830V740H900"/>
+    <path d="M800 730H870V510H900"/><path d="M800 730H870V790H900"/>
+  </g>
+  <g>
+    <circle cx="390" cy="290" r="5" class="junction"/><circle cx="490" cy="224" r="5" class="junction"/><circle cx="490" cy="470" r="5" class="junction"/><circle cx="490" cy="730" r="5" class="junction"/>
+    <circle cx="800" cy="470" r="5" class="junction"/><circle cx="800" cy="730" r="5" class="junction"/><circle cx="900" cy="200" r="5" class="junction"/><circle cx="900" cy="461" r="5" class="junction"/><circle cx="900" cy="510" r="5" class="junction"/><circle cx="900" cy="740" r="5" class="junction"/><circle cx="900" cy="790" r="5" class="junction"/>
+  </g>
+  <text x="411" y="279" class="rel">1</text><text x="465" y="213" class="rel">N</text><text x="465" y="459" class="rel">N</text><text x="465" y="719" class="rel">N</text>
+  <text x="806" y="455" class="rel">1</text><text x="875" y="189" class="rel">1</text><text x="875" y="450" class="rel">N</text><text x="875" y="729" class="rel">N</text>
+  <text x="806" y="716" class="rel">1</text><text x="875" y="500" class="rel">N</text><text x="875" y="780" class="rel">N</text>
+
+  <g filter="url(#shadow)">
+    <rect x="70" y="190" width="320" height="205" rx="15" fill="#fff" stroke="#b9c8dc"/><path d="M70 205Q70 190 85 190H375Q390 190 390 205V240H70Z" fill="#17375e"/>
+    <text x="92" y="223" class="boxTitle">cspm_projects</text>
+    <text x="92" y="270" class="key">PK</text><text x="128" y="270" class="field">project_id : text</text>
+    <text x="92" y="300" class="field">display_name · organization</text><text x="92" y="329" class="field">environment · source</text><text x="92" y="358" class="field">created_at · updated_at</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="490" y="135" width="310" height="178" rx="15" fill="#fff" stroke="#b9c8dc"/><path d="M490 150Q490 135 505 135H785Q800 135 800 150V185H490Z" fill="#25528a"/>
+    <text x="512" y="168" class="boxTitle">cspm_resources</text>
+    <text x="512" y="215" class="key">PK</text><text x="548" y="215" class="field">project_id + resource_id</text>
+    <text x="512" y="244" class="field">type · service · location · status</text><text x="512" y="273" class="field">findings_count · last_scan_id</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="490" y="360" width="310" height="220" rx="15" fill="#fff" stroke="#b9c8dc"/><path d="M490 375Q490 360 505 360H785Q800 360 800 375V410H490Z" fill="#25528a"/>
+    <text x="512" y="393" class="boxTitle">cspm_scan_runs</text>
+    <text x="512" y="440" class="key">PK</text><text x="548" y="440" class="field">scan_id : text</text>
+    <text x="512" y="469" class="key">FK</text><text x="548" y="469" class="field">project_id</text>
+    <text x="512" y="498" class="field">status · assets_evaluated</text><text x="512" y="527" class="field">findings_count · posture_score</text><text x="512" y="556" class="field">completed_at · payload</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="490" y="635" width="310" height="190" rx="15" fill="#fff" stroke="#b9c8dc"/><path d="M490 650Q490 635 505 635H785Q800 635 800 650V685H490Z" fill="#25528a"/>
+    <text x="512" y="668" class="boxTitle">cspm_findings</text>
+    <text x="512" y="715" class="key">PK</text><text x="548" y="715" class="field">project_id + finding_id</text>
+    <text x="512" y="744" class="field">rule_id · severity · status</text><text x="512" y="773" class="field">evidence · remediation · payload</text><text x="512" y="802" class="field">first_seen_at · resolved_at</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="900" y="125" width="310" height="150" rx="15" fill="#fff" stroke="#8fc7bf"/><path d="M900 140Q900 125 915 125H1195Q1210 125 1210 140V175H900Z" fill="#28766d"/>
+    <text x="922" y="158" class="boxTitle">cspm_snapshot_history</text>
+    <text x="922" y="205" class="key">PK/FK</text><text x="978" y="205" class="field">scan_id</text><text x="922" y="234" class="field">project_id · generated_at · snapshot</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="900" y="370" width="310" height="182" rx="15" fill="#fff" stroke="#8fc7bf"/><path d="M900 385Q900 370 915 370H1195Q1210 370 1210 385V420H900Z" fill="#28766d"/>
+    <text x="922" y="403" class="boxTitle">cspm_scan_findings</text>
+    <text x="922" y="450" class="key">PK</text><text x="958" y="450" class="field">scan_id + finding_id</text>
+    <text x="922" y="479" class="key">FK</text><text x="958" y="479" class="field">project_id + finding_id</text>
+    <text x="922" y="508" class="field">observed_at</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="900" y="635" width="310" height="210" rx="15" fill="#fff" stroke="#d4bd75"/><path d="M900 650Q900 635 915 635H1195Q1210 635 1210 650V685H900Z" fill="#9c6b13"/>
+    <text x="922" y="668" class="boxTitle">cspm_alert_deliveries</text>
+    <text x="922" y="715" class="key">PK</text><text x="958" y="715" class="field">event_id</text>
+    <text x="922" y="744" class="key">FK</text><text x="958" y="744" class="field">scan_id · project + finding</text>
+    <text x="922" y="773" class="field">channel · status · attempt_count</text><text x="922" y="802" class="field">http_status · last_error</text><text x="922" y="831" class="field">delivered_at · last_attempt_at</text>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+\section{Planteamiento del problema}
+
+\subsection{Antecedentes}
+
+La adopción de servicios de nube pública trasladó al cliente la responsabilidad de
+configurar identidades, redes, almacenamiento y mecanismos de protección. Este modelo de
+responsabilidad compartida implica que el proveedor protege la infraestructura física y
+los servicios administrados, mientras que cada organización debe controlar la forma en
+que utiliza esos servicios. Una política IAM excesiva, un bucket público o una regla de
+firewall abierta pueden exponer información aun cuando la plataforma del proveedor opere
+correctamente.
+
+Las herramientas de \textit{Cloud Security Posture Management} (CSPM) surgieron para
+automatizar la observación de esas configuraciones. Su propósito es descubrir activos,
+comparar su estado con reglas de seguridad y presentar hallazgos priorizados y trazables.
+La literatura señala que el monitoreo continuo de la postura ayuda a reconocer riesgos y
+desviaciones que una revisión manual aislada puede omitir \parencite{jimmy2023,leaua2024}.
+
+\subsection{Estado actual del problema}
+
+La consola de Google Cloud Platform (GCP) distribuye la configuración entre servicios
+como Cloud Storage, Compute Engine, IAM y Cloud Asset Inventory. En un proyecto con
+múltiples recursos, revisar periódicamente cada pantalla es lento, difícil de repetir y
+dependiente de la experiencia del operador. El problema se incrementa cuando cambian los
+recursos o sus permisos y no existe un historial que permita distinguir hallazgos nuevos,
+persistentes y resueltos.
+
+Las soluciones comerciales ofrecen cobertura amplia, pero pueden introducir costos y
+complejidad que no corresponden con un proyecto académico o una organización pequeña.
+También existe el riesgo de validar configuraciones inseguras directamente en una cuenta
+real. Por ello se requiere una plataforma de alcance controlado que consulte GCP en modo
+de sólo lectura, ejecute reglas deterministas, conserve evidencia y pueda validarse en un
+laboratorio local desechable antes de utilizar recursos reales.
+
+\subsection{Delimitación}
+
+Cinder-CSPM se concentra inicialmente en un proyecto GCP y cuatro controles: acceso
+público a buckets, exposición de SSH o RDP a Internet, asignación de roles primitivos a
+cuentas de servicio y ausencia de una clave de cifrado administrada por el cliente en
+discos. El sistema detecta y recomienda; no modifica recursos, no explota vulnerabilidades
+y no sustituye a un SIEM, un EDR o Google Security Command Center.
+
+\subsection{Pregunta de investigación}
+
+¿En qué medida una plataforma de auditoría automatizada, conectada en modo de sólo
+lectura con las API de Google Cloud Platform y apoyada por reglas deterministas, permite
+detectar, clasificar, conservar y notificar configuraciones de riesgo de forma más
+reproducible que una revisión manual aislada?

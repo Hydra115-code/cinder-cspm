@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { CISRequirement, Finding, GCPService, Severity } from '../../src/types/cspm';
 import type { CollectedAsset, GCPSecurityCollection } from '../gcp/cloudAsset';
+import {
+  getEffectiveRuleCatalog,
+  type DetectionRuleId,
+  type DetectionRuleMetadata,
+  type RuleSelectionEnvironment,
+} from './ruleCatalog';
 
 const BUCKET = 'storage.googleapis.com/Bucket';
 const FIREWALL = 'compute.googleapis.com/Firewall';
@@ -28,6 +34,12 @@ export interface DetectionResult {
   assetCount: number;
   findings: Finding[];
   controls: DetectionControlResult[];
+  executedRuleIds: DetectionRuleId[];
+  skippedRuleIds: DetectionRuleId[];
+}
+
+export interface DetectionOptions {
+  environment?: RuleSelectionEnvironment;
 }
 
 const getValue = (object: Record<string, unknown> | null, ...keys: string[]): unknown => {
@@ -182,6 +194,58 @@ const evaluatePublicAdminPorts = (collection: GCPSecurityCollection, evaluatedAt
   return findings;
 };
 
+const DATABASE_PORTS = ['1433', '3306', '5432', '6379', '27017'] as const;
+
+const evaluatePublicDatabasePorts = (collection: GCPSecurityCollection, evaluatedAt: string): Finding[] => {
+  const findings: Finding[] = [];
+  for (const asset of collection.assets.filter((candidate) => candidate.assetType === FIREWALL)) {
+    const sourceRanges = asStrings(getValue(asset.resourceData, 'sourceRanges', 'source_ranges'));
+    const publicRanges = sourceRanges.filter((range) => range === '0.0.0.0/0' || range === '::/0');
+    if (publicRanges.length === 0) continue;
+
+    const exposedPorts = new Set<string>();
+    for (const allowed of asRecords(getValue(asset.resourceData, 'allowed'))) {
+      const protocol = allowedProtocol(allowed);
+      if (protocol !== 'tcp' && protocol !== 'all') continue;
+      const ports = asStrings(getValue(allowed, 'ports'));
+      if (ports.length === 0 || protocol === 'all') {
+        DATABASE_PORTS.forEach((port) => exposedPorts.add(port));
+        continue;
+      }
+      for (const port of DATABASE_PORTS) {
+        if (ports.some((candidate) => {
+          if (candidate === port) return true;
+          const [start, end] = candidate.split('-').map(Number);
+          return Number.isFinite(start) && Number.isFinite(end) && start <= Number(port) && end >= Number(port);
+        })) exposedPorts.add(port);
+      }
+    }
+    if (exposedPorts.size === 0) continue;
+
+    const ports = [...exposedPorts].sort((left, right) => Number(left) - Number(right));
+    findings.push(createFinding({
+      ruleId: 'GCP-FIREWALL-002',
+      title: 'Firewall expone puertos de bases de datos a Internet',
+      severity: 'HIGH',
+      service: 'Compute Engine',
+      asset,
+      projectId: collection.projectId,
+      complianceTag: 'Cinder NET 1.1',
+      cisSection: 'Exposición de servicios de datos',
+      description: `La regla ${shortName(asset)} permite TCP/${ports.join(',')} desde ${publicRanges.join(', ')}.`,
+      threatVector: 'Expone servicios de datos a exploración, ataques de autenticación y explotación remota desde Internet.',
+      evidence: { sourceRanges: publicRanges, databasePorts: ports, allowed: getValue(asset.resourceData, 'allowed') },
+      evidenceKey: `${publicRanges.sort().join(',')}:${ports.join(',')}`,
+      gcloudCli: `gcloud compute firewall-rules update ${shortName(asset)} --source-ranges=<CIDR_APLICACION_AUTORIZADO>`,
+      terraformHcl: '# Sustituye los rangos públicos por redes privadas o rangos de aplicaciones autorizadas.',
+      explanation: 'Confirma las dependencias de la aplicación y restringe el acceso antes de retirar el rango público.',
+      quickRemediationLabel: 'Restringir acceso a base de datos',
+      detectedAt: evaluatedAt,
+    }));
+  }
+  return findings;
+};
+
 const evaluatePrimitiveServiceAccountRoles = (collection: GCPSecurityCollection, evaluatedAt: string): Finding[] => {
   const findings: Finding[] = [];
   for (const asset of collection.assets.filter((candidate) => candidate.assetType === PROJECT)) {
@@ -242,36 +306,47 @@ const evaluateDiskCmek = (collection: GCPSecurityCollection, evaluatedAt: string
   return findings;
 };
 
-const CONTROL_DEFINITIONS: Array<Omit<DetectionControlResult, 'targetCount' | 'findingCount'> & { assetType: string; ruleId: string }> = [
-  { id: 'cis-1-4', code: 'CIS GCP 1.4', title: 'Evitar roles primitivos en cuentas de servicio a nivel de proyecto', level: 'Level 1', service: 'IAM & Service Accounts', description: 'Detecta cuentas de servicio con Owner o Editor en la política IAM del proyecto.', assetType: PROJECT, ruleId: 'GCP-IAM-009' },
-  { id: 'cis-5-1', code: 'CIS GCP 5.1', title: 'Evitar acceso público a buckets mediante IAM', level: 'Level 1', service: 'Cloud Storage', description: 'Detecta bindings para allUsers o allAuthenticatedUsers en buckets.', assetType: BUCKET, ruleId: 'GCP-STORAGE-002' },
-  { id: 'cis-3-6', code: 'CIS GCP 3.6', title: 'Restringir puertos administrativos desde Internet', level: 'Level 1', service: 'Compute Engine', description: 'Detecta SSH o RDP expuestos a 0.0.0.0/0 o ::/0.', assetType: FIREWALL, ruleId: 'GCP-FIREWALL-001' },
-  { id: 'academic-cmek', code: 'Control CMEK', title: 'Usar CMEK en discos donde la clasificación lo requiera', level: 'Level 2', service: 'Compute Engine', description: 'Control académico: identifica discos sin una clave Cloud KMS administrada por el cliente.', assetType: DISK, ruleId: 'GCP-DISK-004' },
-];
+const RULE_EVALUATORS: Record<DetectionRuleId, (collection: GCPSecurityCollection, evaluatedAt: string) => Finding[]> = {
+  'GCP-STORAGE-002': evaluatePublicBuckets,
+  'GCP-FIREWALL-001': evaluatePublicAdminPorts,
+  'GCP-FIREWALL-002': evaluatePublicDatabasePorts,
+  'GCP-IAM-009': evaluatePrimitiveServiceAccountRoles,
+  'GCP-DISK-004': evaluateDiskCmek,
+};
 
-export const runDetection = (collection: GCPSecurityCollection): DetectionResult => {
+const toControlResult = (
+  rule: DetectionRuleMetadata,
+  collection: GCPSecurityCollection,
+  findings: Finding[],
+): DetectionControlResult => ({
+  id: rule.control.id,
+  code: rule.control.code,
+  title: rule.control.title,
+  level: rule.control.level,
+  service: rule.service,
+  description: rule.control.description,
+  targetCount: collection.assets.filter((asset) => rule.assetTypes.includes(asset.assetType)).length,
+  findingCount: findings.filter((finding) => finding.ruleId === rule.id).length,
+});
+
+export const runDetection = (collection: GCPSecurityCollection, options: DetectionOptions = {}): DetectionResult => {
   const startedAt = performance.now();
   const evaluatedAt = collection.collectedAt || new Date().toISOString();
-  const findings = [
-    ...evaluatePublicBuckets(collection, evaluatedAt),
-    ...evaluatePublicAdminPorts(collection, evaluatedAt),
-    ...evaluatePrimitiveServiceAccountRoles(collection, evaluatedAt),
-    ...evaluateDiskCmek(collection, evaluatedAt),
-  ];
-  const controls = CONTROL_DEFINITIONS.map(({ assetType, ruleId, ...definition }) => ({
-    ...definition,
-    targetCount: collection.assets.filter((asset) => asset.assetType === assetType).length,
-    findingCount: findings.filter((finding) => finding.ruleId === ruleId).length,
-  }));
+  const catalog = getEffectiveRuleCatalog(options.environment);
+  const enabledRules = catalog.filter((rule) => rule.enabled);
+  const findings = enabledRules.flatMap((rule) => RULE_EVALUATORS[rule.id](collection, evaluatedAt));
+  const controls = enabledRules.map((rule) => toControlResult(rule, collection, findings));
 
   return {
     projectId: collection.projectId,
     evaluatedAt,
     durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
-    ruleCount: CONTROL_DEFINITIONS.length,
+    ruleCount: enabledRules.length,
     assetCount: collection.assets.length,
     findings,
     controls,
+    executedRuleIds: enabledRules.map((rule) => rule.id),
+    skippedRuleIds: catalog.filter((rule) => !rule.enabled).map((rule) => rule.id),
   };
 };
 

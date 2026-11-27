@@ -1,0 +1,78 @@
+\section{Código y operación del sistema}
+\label{apendice:operacion}
+
+\subsection{Inicio integral de la demostración}
+
+El siguiente comando inicia PostgreSQL, aplica migraciones, levanta los emuladores, carga
+el escenario vulnerable y ejecuta webhook, API y frontend:
+
+\begin{lstlisting}[language=bash,style=commandblock]
+cd /home/erk/Documentos/cinder-cspm
+pnpm demo
+\end{lstlisting}
+
+La interfaz queda disponible en \url{http://127.0.0.1:3000/}. Al presionar
+\texttt{Ctrl+C}, el script detiene los servicios y conserva el volumen de PostgreSQL.
+
+\subsection{Comprobación del estado}
+
+\begin{lstlisting}[language=bash,style=commandblock]
+curl -s http://127.0.0.1:3100/api/v1/health | jq
+curl -s http://127.0.0.1:3100/api/v1/gcp/connection | jq
+curl -s http://127.0.0.1:3100/api/v1/gcp/dashboard | jq '{
+  project: .projects[0].id,
+  resources: (.resources | length),
+  findings: (.findings | length),
+  scans: (.scans | length)
+}'
+\end{lstlisting}
+
+\subsection{Validación automatizada}
+
+\begin{lstlisting}[language=bash,style=commandblock]
+pnpm lint
+pnpm test
+pnpm build
+pnpm test:floci
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+  pnpm test:postgres
+pnpm test:webhook
+\end{lstlisting}
+
+\subsection{Archivos principales}
+
+\small
+\begin{tabularx}{0.96\textwidth}{>{\raggedright\arraybackslash}p{6.0cm} X}
+\toprule
+\textbf{Ruta} & \textbf{Responsabilidad} \\
+\midrule
+\path{server/gcp/cloudAsset.ts} & Conector de Cloud Asset Inventory. \\
+\path{server/gcp/flociConnector.ts} & Adaptador del laboratorio local. \\
+\path{server/gcp/detectionEngine.ts} & Reglas deterministas y evidencia. \\
+\path{server/persistence/snapshotStore.ts} & Persistencia e historial PostgreSQL. \\
+\path{server/alerts/webhookAlerts.ts} & Entrega, reintentos y deduplicación. \\
+\path{src/services/cspmDataSource.ts} & Selección de fuente de datos del frontend. \\
+\path{scripts/demo.sh} & Orquestación de la demostración integral. \\
+\bottomrule
+\end{tabularx}
+\normalsize
+
+\clearpage
+\subsection{Contrato de un hallazgo}
+\label{apendice:hallazgo}
+
+Cada hallazgo conserva una identidad estable, evidencia y recomendación. El siguiente
+fragmento resume los campos relevantes del contrato:
+
+\begin{lstlisting}
+{
+  "id": "fnd-<hash-estable>",
+  "ruleId": "GCP-STORAGE-002",
+  "severity": "CRITICAL",
+  "status": "OPEN",
+  "resourceId": "<recurso-afectado>",
+  "evidence": "<configuracion-observada>",
+  "recommendation": "<accion-de-revision>",
+  "autoRemediable": false
+}
+\end{lstlisting}

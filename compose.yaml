@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cinder
+      POSTGRES_USER: cinder
+      POSTGRES_PASSWORD: cinder_local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinder -d cinder"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - cinder-postgres:/var/lib/postgresql/data
+
+  cinder:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CSPM_API_HOST: 0.0.0.0
+      CSPM_API_PORT: 3100
+      CINDER_PERSISTENCE: postgres
+      DATABASE_URL: postgresql://cinder:cinder_local@postgres:5432/cinder
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    command: ["node", "scripts/db-migrate.js"]
+    environment:
+      DATABASE_URL: postgresql://cinder:cinder_local@postgres:5432/cinder
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  cinder-postgres:

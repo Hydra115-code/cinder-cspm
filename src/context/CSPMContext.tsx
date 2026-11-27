@@ -3,6 +3,7 @@ import { Finding, ScanExecution, GCPProject, MonitoredResource, ServiceDistribut
 import {
   createCSPMDataSource,
   createMockSnapshot,
+  CSPMDataSourceError,
   CSPMDataSnapshot,
   DataSourceKind,
   WorkspaceMode,
@@ -102,21 +103,31 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, 4000);
   };
 
+  const applySnapshot = useCallback((snapshot: CSPMDataSnapshot) => {
+    setProjects(snapshot.projects);
+    setResources(snapshot.resources);
+    setSelectedProject((current) => snapshot.projects.find((project) => project.id === current.id) ?? snapshot.projects[0]);
+    setFindings(snapshot.findings);
+    setScans(snapshot.scans);
+    setNotifications(snapshot.notifications);
+    setServiceDistributions(snapshot.serviceDistributions);
+    setTrendHistory(snapshot.trendHistory);
+    setCisBenchmarks(snapshot.cisBenchmarks);
+    setResearchProtocol(snapshot.researchProtocol);
+  }, []);
+
   const loadDataSource = useCallback(async (signal?: AbortSignal) => {
     setDataSourceStatus('loading');
     setDataSourceError(null);
     try {
-      const snapshot = await dataSource.loadDashboard(signal);
-      setProjects(snapshot.projects);
-      setResources(snapshot.resources);
-      setSelectedProject((current) => snapshot.projects.find((project) => project.id === current.id) ?? snapshot.projects[0]);
-      setFindings(snapshot.findings);
-      setScans(snapshot.scans);
-      setNotifications(snapshot.notifications);
-      setServiceDistributions(snapshot.serviceDistributions);
-      setTrendHistory(snapshot.trendHistory);
-      setCisBenchmarks(snapshot.cisBenchmarks);
-      setResearchProtocol(snapshot.researchProtocol);
+      let snapshot: CSPMDataSnapshot;
+      try {
+        snapshot = await dataSource.loadDashboard(signal);
+      } catch (error) {
+        if (!(error instanceof CSPMDataSourceError) || error.status !== 404 || workspaceMode !== 'gcp') throw error;
+        snapshot = await dataSource.runScan(signal);
+      }
+      applySnapshot(snapshot);
       setDataSourceStatus('ready');
       return true;
     } catch (error) {
@@ -125,7 +136,7 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setDataSourceError(error instanceof Error ? error.message : 'No fue posible cargar la fuente de datos.');
       return false;
     }
-  }, [dataSource]);
+  }, [applySnapshot, dataSource, workspaceMode]);
 
   const reloadDataSource = useCallback(() => {
     void loadDataSource();
@@ -203,10 +214,16 @@ export const CSPMProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isLiveScanRunning) return;
       setIsLiveScanRunning(true);
       showToast('Consultando configuración e IAM en Google Cloud...', 'info');
-      void loadDataSource().then((succeeded) => {
-        setIsLiveScanRunning(false);
-        showToast(succeeded ? 'Evaluación de sólo lectura finalizada.' : 'La evaluación no pudo completarse.', succeeded ? 'success' : 'error');
-      });
+      void dataSource.runScan().then((snapshot) => {
+        applySnapshot(snapshot);
+        setDataSourceStatus('ready');
+        setDataSourceError(null);
+        showToast('Evaluación de sólo lectura finalizada.', 'success');
+      }).catch((error) => {
+        setDataSourceStatus('error');
+        setDataSourceError(error instanceof Error ? error.message : 'La evaluación no pudo completarse.');
+        showToast('La evaluación no pudo completarse.', 'error');
+      }).finally(() => setIsLiveScanRunning(false));
       return;
     }
     if (isLiveScanRunning) return;

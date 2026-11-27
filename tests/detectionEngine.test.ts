@@ -73,3 +73,53 @@ test('CMEK y rangos administrativos restringidos no disparan hallazgos', () => {
 
   assert.equal(runDetection(clean).findings.length, 0);
 });
+
+test('permite deshabilitar una regla sin evaluarla ni presentarla como control', () => {
+  const result = runDetection(collection, {
+    environment: { CINDER_DISABLED_RULES: 'GCP-DISK-004' },
+  });
+
+  assert.equal(result.ruleCount, 3);
+  assert.ok(!result.findings.some((finding) => finding.ruleId === 'GCP-DISK-004'));
+  assert.ok(!result.controls.some((control) => control.code === 'Control CMEK'));
+  assert.deepEqual(result.skippedRuleIds, ['GCP-FIREWALL-002', 'GCP-DISK-004']);
+});
+
+test('una lista explícita ejecuta solamente las reglas seleccionadas', () => {
+  const result = runDetection(collection, {
+    environment: { CINDER_ENABLED_RULES: 'GCP-STORAGE-002,GCP-IAM-009' },
+  });
+
+  assert.deepEqual(result.executedRuleIds, ['GCP-STORAGE-002', 'GCP-IAM-009']);
+  assert.deepEqual(
+    result.findings.map((finding) => finding.ruleId).sort(),
+    ['GCP-IAM-009', 'GCP-STORAGE-002'],
+  );
+});
+
+test('la regla experimental detecta un puerto de base de datos público sólo al habilitarse', () => {
+  const databaseFirewall: GCPSecurityCollection = {
+    ...collection,
+    assets: [{
+      name: '//compute.googleapis.com/projects/cinder-security-lab/global/firewalls/public-postgres',
+      assetType: 'compute.googleapis.com/Firewall',
+      location: 'global',
+      resourceData: { sourceRanges: ['0.0.0.0/0'], allowed: [{ IPProtocol: 'tcp', ports: ['5432'] }] },
+      iamPolicy: null,
+    }],
+  };
+
+  assert.equal(runDetection(databaseFirewall).findings.length, 0);
+  const enabled = runDetection(databaseFirewall, {
+    environment: { CINDER_ENABLED_RULES: 'GCP-FIREWALL-002' },
+  });
+  assert.equal(enabled.findings.length, 1);
+  assert.equal(enabled.findings[0].ruleId, 'GCP-FIREWALL-002');
+  assert.match(enabled.findings[0].rawJsonContext, /5432/);
+
+  const restricted = structuredClone(databaseFirewall);
+  restricted.assets[0].resourceData = { sourceRanges: ['10.20.0.0/16'], allowed: [{ IPProtocol: 'tcp', ports: ['5432'] }] };
+  assert.equal(runDetection(restricted, {
+    environment: { CINDER_ENABLED_RULES: 'GCP-FIREWALL-002' },
+  }).findings.length, 0);
+});

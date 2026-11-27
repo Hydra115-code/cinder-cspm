@@ -1,0 +1,164 @@
+\section{Metodología}
+
+La investigación es aplicada, tecnológica y experimental. La unidad de análisis es la
+configuración observable de un activo durante un escaneo. El procedimiento se redacta como
+una secuencia continua de acciones; cada apartado conserva la misma estructura narrativa:
+propósito, ejecución y criterio de comprobación.
+
+\subsection{Análisis de requerimientos}
+
+Se delimitó el producto a operaciones de lectura y se definieron como resultados mínimos
+el inventario, los hallazgos, la evidencia, el historial y las alertas. Se separaron tres
+orígenes de datos: una demostración simulada para UX, Floci para experimentos desechables
+y GCP para la comprobación real. La actividad se comprobó mediante criterios de aceptación
+que prohíben credenciales en el navegador y remediación automática.
+
+\subsection{Diseño de la arquitectura}
+
+Se construyó una aplicación React 19 con Vite y TypeScript, una API Express, conectores
+intercambiables y PostgreSQL. El frontend consume el contrato
+\texttt{CSPMDataSnapshot}; por ello no conoce las credenciales ni las bibliotecas de GCP.
+La instalación y control de calidad se ejecutan con:
+
+\begin{lstlisting}[language=bash]
+pnpm install
+pnpm lint
+pnpm test
+pnpm build
+\end{lstlisting}
+
+La actividad se considera comprobada cuando el tipado, las pruebas y la compilación
+finalizan sin errores y el mismo frontend puede consumir datos demo o la API.
+
+\subsection{Conexión con Google Cloud Platform}
+
+Se autenticó el entorno de desarrollo mediante ADC y se asignó el proyecto de cuota. El
+token permanece en el almacén administrado por \texttt{gcloud} y nunca se copia a
+\texttt{.env}.
+
+\begin{lstlisting}[language=bash]
+gcloud auth application-default login
+gcloud auth application-default set-quota-project cinder-security-lab
+gcloud services enable cloudasset.googleapis.com \
+  --project=cinder-security-lab
+\end{lstlisting}
+
+El backend configura \texttt{GCP\_PROJECT\_ID}, \texttt{GCP\_ASSET\_SCOPE} y
+\texttt{CINDER\_GCP\_CONNECTOR=cloudasset}. La conexión se comprueba con
+\texttt{/api/v1/gcp/connection}; el escaneo se ejecuta con
+\texttt{/api/v1/gcp/dashboard}. Sólo el backend contacta a Google Cloud.
+
+\subsection{Normalización y detección}
+
+Se transformaron las respuestas de GCP y Floci a una representación común. Después, el
+motor ejecuta las reglas de la Tabla~\ref{tab:reglas} y crea un identificador estable a
+partir de regla, activo y evidencia.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily}p{3.1cm} p{2.2cm} X p{1.6cm}}
+\toprule
+\textbf{Regla} & \textbf{Servicio} & \textbf{Condición} & \textbf{Nivel} \\
+\midrule
+GCP-STORAGE-002 & Storage & Miembro \texttt{allUsers} o \texttt{allAuthenticatedUsers}. & Crítico \\
+GCP-FIREWALL-001 & Compute & Puertos 22 o 3389 desde \texttt{0.0.0.0/0} o \texttt{::/0}. & Alto \\
+GCP-IAM-009 & IAM & Cuenta de servicio con \texttt{roles/owner} o \texttt{roles/editor}. & Alto \\
+GCP-DISK-004 & Compute & Disco sin clave CMEK declarada, como control académico condicionado. & Medio \\
+\bottomrule
+\end{tabularx}
+\caption{Catálogo determinista implementado.}
+\label{tab:reglas}
+\end{table}
+
+La comprobación exige cuatro hallazgos en el escenario vulnerable y cero en el seguro. La
+ausencia de un tipo de recurso se reporta como control no aplicable, no como cumplimiento.
+
+\subsection{Configuración del laboratorio local}
+
+Se incorporó Floci para reproducir configuraciones sin publicar infraestructura insegura.
+El adaptador consulta Storage, Compute, IAM y Resource Manager en el endpoint local de
+GCP. AWS se conserva como prueba de humo; el motor de políticas actual se enfoca en GCP.
+
+\begin{lstlisting}[language=bash]
+pnpm floci:start
+pnpm floci:smoke
+pnpm floci:scenario:vulnerable
+pnpm test:floci
+\end{lstlisting}
+
+La actividad se comprueba al obtener respuesta de ambos emuladores y al validar de forma
+automática la transición entre los escenarios vulnerable y seguro.
+
+\subsection{Persistencia del historial}
+
+Se levantó PostgreSQL 17 en un contenedor local y se aplicaron migraciones versionadas.
+Cada evaluación conserva proyecto, recursos, hallazgos, escaneo y snapshot JSON. Cuando un
+hallazgo ya no aparece, su estado cambia a \texttt{RESOLVED} sin borrar la evidencia
+anterior.
+
+\begin{lstlisting}[language=bash]
+pnpm db:start
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+  pnpm db:migrate
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+  pnpm test:postgres
+\end{lstlisting}
+
+La comprobación requiere conservar dos escaneos consecutivos y representar correctamente
+la transición de hallazgos abiertos a resueltos.
+
+\subsection{Construcción de la interfaz}
+
+Se desarrollaron landing, inicio de sesión demostrativo, onboarding interactivo y vistas
+de resumen, recursos, hallazgos, escaneos y cumplimiento. El dashboard diferencia los
+datos simulados, Floci y GCP real. Las métricas se acompañan de alcance, evidencia y
+servicio para evitar puntuaciones sin contexto. Las animaciones de aparición respetan la
+preferencia \texttt{prefers-reduced-motion}.
+
+La comprobación visual se realiza entre 320 y 1920 píxeles, revisando navegación,
+desbordamiento, legibilidad, estados de carga y acceso mediante teclado.
+
+\subsection{Implementación del webhook}
+
+Se implementó un despachador HTTP para hallazgos nuevos cuyo nivel alcanza el umbral. El
+canal admite token Bearer opcional, tiempo máximo y hasta cinco intentos. PostgreSQL
+conserva cada entrega para proporcionar deduplicación durable.
+
+\begin{lstlisting}[language=bash]
+pnpm webhook:receiver
+CINDER_ALERT_WEBHOOK_URL=http://127.0.0.1:3200/cinder \
+CINDER_ALERT_MIN_SEVERITY=HIGH pnpm api:floci
+pnpm test:webhook
+\end{lstlisting}
+
+La comprobación requiere una respuesta HTTP 2xx, tres entregas para el escenario actual
+(una crítica y dos altas), cero fallos y ningún reenvío del mismo hallazgo confirmado.
+
+\subsection{Ejecución integral y recolección de evidencia}
+
+Se añadió un comando reproducible que prepara base de datos, migraciones, Floci, escenario,
+webhook, API y frontend:
+
+\begin{lstlisting}[language=bash]
+pnpm demo
+\end{lstlisting}
+
+Los instrumentos de evidencia son las respuestas JSON, los registros del backend sin
+secretos, las tablas PostgreSQL, la salida de pruebas y las capturas de la interfaz. Cada
+registro debe incluir fecha, versión del código, conector, escenario, cantidad de activos,
+hallazgos y duración.
+
+\subsection{Análisis de resultados}
+
+Para cada caso se registran verdaderos positivos (VP), falsos positivos (FP) y falsos
+negativos (FN). La precisión y sensibilidad se calculan como:
+
+\[
+\mathrm{Precisión}=\frac{VP}{VP+FP}, \qquad
+\mathrm{Sensibilidad}=\frac{VP}{VP+FN}.
+\]
+
+Los resultados de demo, Floci y GCP se reportan por separado. Un resultado de Floci
+demuestra el comportamiento de Cinder ante una entrada controlada, pero no certifica la
+equivalencia completa con las cuotas, permisos y respuestas de GCP.

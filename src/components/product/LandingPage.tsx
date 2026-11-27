@@ -88,7 +88,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onTryDemo }) 
           </div>
 
           <button
-            className="justify-self-end rounded-lg border border-neutral-800 p-2 text-neutral-300 md:hidden"
+            className="col-start-3 justify-self-end rounded-lg border border-neutral-800 p-2 text-neutral-300 md:hidden"
             onClick={() => setMobileMenuOpen((open) => !open)}
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}

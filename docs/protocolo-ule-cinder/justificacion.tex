@@ -1,0 +1,20 @@
+\section{Justificación}
+
+Cinder-CSPM atiende la necesidad de convertir configuraciones dispersas en evidencia
+comprensible y priorizada. La automatización reduce la repetición manual, aplica los
+mismos criterios en cada ejecución y conserva el contexto exacto que activó una regla.
+El valor del producto no reside en asignar una calificación genérica, sino en indicar qué
+recurso está afectado, cuál condición se observó, qué riesgo representa y qué acción puede
+revisar una persona responsable.
+
+La propuesta es técnicamente viable porque utiliza TypeScript en frontend y backend,
+Cloud Asset Inventory para el descubrimiento real, PostgreSQL para el historial y Floci
+como laboratorio local. Esta combinación permite ejecutar escenarios vulnerables sin
+consumir créditos ni exponer recursos en Internet. La conexión real utiliza Application
+Default Credentials (ADC) en el backend, por lo que las credenciales no se incorporan al
+código entregado al navegador.
+
+El proyecto tiene utilidad académica y práctica. Académicamente permite medir resultados
+contra escenarios conocidos. En una futura puesta en producción, la misma separación de
+conectores, reglas, persistencia e interfaz puede ampliarse con servicios y controles
+adicionales sin reemplazar el núcleo actual.

@@ -43,6 +43,8 @@ test('identifica Floci como laboratorio local y calcula postura sobre controles 
     ruleCount: 2,
     assetCount: 1,
     findings: [],
+    executedRuleIds: ['GCP-STORAGE-002', 'GCP-DISK-004'],
+    skippedRuleIds: ['GCP-FIREWALL-001', 'GCP-IAM-009'],
     controls: [
       { id: 'bucket', code: 'B', title: 'Bucket', level: 'Level 1', service: 'Cloud Storage', description: 'bucket', targetCount: 1, findingCount: 0 },
       { id: 'disk', code: 'D', title: 'Disk', level: 'Level 2', service: 'Compute Engine', description: 'disk', targetCount: 0, findingCount: 0 },
@@ -54,4 +56,51 @@ test('identifica Floci como laboratorio local y calcula postura sobre controles 
   assert.match(snapshot.projects[0].org, /Floci GCP/);
   assert.equal(snapshot.projects[0].postureScore, 100);
   assert.match(snapshot.scans[0].trigger, /Floci/);
+});
+
+test('convierte hallazgos críticos y altos en notificaciones enlazadas al escaneo', () => {
+  const discovery = {
+    projectId: 'floci-local',
+    scope: 'projects/floci-local',
+    source: 'floci-gcp' as const,
+    truncated: false,
+    discoveredAt: '2026-10-04T18:00:00.000Z',
+    assets: [],
+  };
+  const detection: DetectionResult = {
+    projectId: 'floci-local',
+    evaluatedAt: discovery.discoveredAt,
+    durationMs: 2,
+    ruleCount: 2,
+    assetCount: 1,
+    findings: [
+      {
+        id: 'critical-finding', ruleId: 'RULE-1', title: 'Crítico', severity: 'CRITICAL',
+        service: 'Cloud Storage', targetResource: 'bucket', project: 'floci-local',
+        assignedLead: 'Sin asignar', complianceTag: 'CIS', cisSection: '1', status: 'OPEN',
+        description: 'Descripción', threatVector: 'Riesgo', rawJsonContext: '{}',
+        remediationRecipes: { gcloudCli: '', terraformHcl: '', explanation: '' },
+        quickRemediationLabel: 'Revisar', autoRemediable: false,
+        detectedAt: discovery.discoveredAt, firstFlagged: discovery.discoveredAt,
+      },
+      {
+        id: 'medium-finding', ruleId: 'RULE-2', title: 'Medio', severity: 'MEDIUM',
+        service: 'Compute Engine', targetResource: 'disk', project: 'floci-local',
+        assignedLead: 'Sin asignar', complianceTag: 'Control', cisSection: '2', status: 'OPEN',
+        description: 'Descripción', threatVector: 'Riesgo', rawJsonContext: '{}',
+        remediationRecipes: { gcloudCli: '', terraformHcl: '', explanation: '' },
+        quickRemediationLabel: 'Revisar', autoRemediable: false,
+        detectedAt: discovery.discoveredAt, firstFlagged: discovery.discoveredAt,
+      },
+    ],
+    executedRuleIds: ['GCP-STORAGE-002', 'GCP-DISK-004'],
+    skippedRuleIds: ['GCP-FIREWALL-001', 'GCP-IAM-009'],
+    controls: [],
+  };
+
+  const snapshot = createLiveSnapshot(discovery, detection);
+
+  assert.equal(snapshot.notifications.length, 1);
+  assert.equal(snapshot.notifications[0].findingId, 'critical-finding');
+  assert.equal(snapshot.notifications[0].scanId, snapshot.scans[0].id);
 });

@@ -1,0 +1,27 @@
+\section{Objetivos}
+
+\subsection{Objetivo general}
+
+Desarrollar y validar una plataforma CSPM que consulte recursos de Google Cloud Platform
+en modo de sólo lectura, detecte configuraciones de riesgo mediante reglas reproducibles,
+conserve su evolución y presente evidencia priorizada para apoyar la toma de decisiones de
+seguridad.
+
+\subsection{Objetivos específicos}
+
+\begin{enumerate}
+  \item Implementar una arquitectura desacoplada entre la interfaz React, la API Express,
+  los conectores de infraestructura, el motor de reglas y la persistencia PostgreSQL.
+  \item Integrar Cloud Asset Inventory mediante ADC y permisos mínimos, sin exponer
+  credenciales en el frontend.
+  \item Normalizar configuraciones de Storage, Compute Engine e IAM bajo un contrato de
+  datos común para GCP real, Floci y el modo demostración.
+  \item Detectar cuatro condiciones controladas y generar para cada una severidad,
+  evidencia, recurso afectado y recomendación de remediación.
+  \item Conservar escaneos y estados de hallazgos para reconocer eventos nuevos,
+  persistentes y resueltos.
+  \item Enviar por webhook los hallazgos nuevos que cumplan el umbral configurado y evitar
+  entregas duplicadas.
+  \item Validar el comportamiento mediante escenarios seguro y vulnerable, pruebas
+  automatizadas, compilación y revisión responsive de la interfaz.
+\end{enumerate}

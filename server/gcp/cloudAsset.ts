@@ -163,7 +163,7 @@ const normalizeResourceData = (value: unknown): Record<string, unknown> | null =
     : null;
 };
 
-const asConnectionError = (error: unknown): GCPConnectionError => {
+export const asGCPConnectionError = (error: unknown): GCPConnectionError => {
   const candidate = error as { code?: number | string; message?: string };
   const code = String(candidate?.code ?? '');
   const message = candidate?.message ?? '';
@@ -224,7 +224,7 @@ export class CloudAssetConnector {
         assets.push(normalizeAsset(asset));
       }
     } catch (error) {
-      throw asConnectionError(error);
+      throw asGCPConnectionError(error);
     }
 
     return {
@@ -284,7 +284,7 @@ export class CloudAssetConnector {
         };
       }
     } catch (error) {
-      throw asConnectionError(error);
+      throw asGCPConnectionError(error);
     }
 
     return {

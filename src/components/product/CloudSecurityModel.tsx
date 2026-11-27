@@ -147,7 +147,10 @@ export const CloudSecurityModel: React.FC<CloudSecurityModelProps> = ({ variant 
     const resize = () => {
       const { width, height } = mount.getBoundingClientRect();
       if (!width || !height) return;
-      renderer.setSize(width, height, false);
+      // Keep the canvas' CSS size equal to its container. Passing `false` here
+      // leaves the backing-store dimensions as the canvas' rendered size, so
+      // the device-pixel ratio makes it overflow its responsive column.
+      renderer.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
 

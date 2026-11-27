@@ -1,0 +1,9 @@
+project_id      = "cinder-security-lab"
+region          = "us-central1"
+container_image = ""
+
+impersonator_members = [
+  "user:tu-correo@gmail.com",
+]
+
+oidc_audience = ""

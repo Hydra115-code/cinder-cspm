@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "startedAt": "2026-11-27T03:06:25Z",
+  "finishedAt": "2026-11-27T03:06:32Z",
+  "durationSeconds": 7,
+  "log": "core-validation-20261127T030625Z.log"
+}

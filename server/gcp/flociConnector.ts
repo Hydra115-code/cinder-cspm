@@ -9,6 +9,11 @@ import {
   type GCPConnector,
   type GCPSecurityCollection,
 } from './cloudAsset';
+import {
+  createManagedIdentityConnector,
+  managedIdentityIsRequired,
+  selectManagedIdentity,
+} from './managedIdentity';
 
 const DEFAULT_ENDPOINT = 'http://127.0.0.1:4588';
 const DEFAULT_PROJECT_ID = 'floci-local';
@@ -219,3 +224,41 @@ export const createGCPConnector = (environment: NodeJS.ProcessEnv = process.env)
   environment.CINDER_GCP_CONNECTOR?.trim().toLowerCase() === 'floci'
     ? new FlociGCPConnector(environment)
     : new CloudAssetConnector(undefined, environment);
+
+export const createGCPConnectorForProject = (
+  projectId: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  organizationId?: string,
+): GCPConnector => {
+  const projectEnvironment = {
+    ...environment,
+    GCP_PROJECT_ID: projectId,
+    GCP_ASSET_SCOPE: `projects/${projectId}`,
+    FLOCI_GCP_PROJECT_ID: projectId,
+  };
+  if (environment.CINDER_GCP_CONNECTOR?.trim().toLowerCase() === 'floci') {
+    return new FlociGCPConnector(projectEnvironment);
+  }
+  const selection = selectManagedIdentity(organizationId, projectId, environment);
+  if (selection) {
+    return createManagedIdentityConnector(projectId, selection.serviceAccount, projectEnvironment);
+  }
+  if (managedIdentityIsRequired(environment)) {
+    throw new GCPConfigurationError(`No existe una identidad administrada para ${organizationId ?? 'sin-organización'}/${projectId}.`);
+  }
+  return new CloudAssetConnector(undefined, projectEnvironment);
+};
+
+export const createProjectConnectorFactory = (
+  environment: NodeJS.ProcessEnv = process.env,
+): ((projectId: string, organizationId?: string) => GCPConnector) => {
+  const connectors = new Map<string, GCPConnector>();
+  return (projectId, organizationId) => {
+    const key = `${organizationId ?? ''}/${projectId}`;
+    const existing = connectors.get(key);
+    if (existing) return existing;
+    const connector = createGCPConnectorForProject(projectId, environment, organizationId);
+    connectors.set(key, connector);
+    return connector;
+  };
+};

@@ -10,6 +10,415 @@ El proyecto se desarrolla inicialmente sobre **Google Cloud Platform**, con una 
 
 ---
 
+# Guía paso a paso para ejecutar y probar Cinder
+
+## Inicio rápido de la demostración completa
+
+Para una exposición o prueba improvisada, un solo comando inicia PostgreSQL, aplica las
+migraciones, levanta Floci para AWS/GCP, carga el escenario vulnerable controlado y abre
+los procesos del webhook, la API y el frontend:
+
+```bash
+pnpm demo
+```
+
+Después abre `http://127.0.0.1:3000/#/connect`, comprueba la conexión y selecciona
+**Abrir laboratorio local**. La terminal permanece ocupada mientras la demostración está
+activa. Al terminar, presiona `Ctrl+C`; el script detiene todos los servicios y conserva
+el volumen de PostgreSQL.
+
+La primera ejecución todavía requiere haber instalado las dependencias con `pnpm install`
+y disponer de Podman o Docker y Floci, como se explica en las secciones siguientes.
+
+## 1. Requisitos
+
+Para la interfaz y las pruebas unitarias:
+
+- Node.js 22 o superior.
+- pnpm.
+
+Para los laboratorios locales:
+
+- Podman o Docker.
+- Floci CLI.
+
+Para probar Google Cloud real:
+
+- Google Cloud CLI (`gcloud`).
+- Un proyecto GCP de laboratorio con Cloud Asset Inventory habilitado.
+- Application Default Credentials (ADC) con permisos de solo lectura.
+
+Instala las dependencias del proyecto desde la raíz del repositorio:
+
+```bash
+pnpm install
+```
+
+Comprueba que el código base esté sano:
+
+```bash
+pnpm lint
+pnpm test
+pnpm build
+```
+
+## 2. Opción A: abrir la demostración sin GCP
+
+Este modo utiliza datos controlados y no requiere credenciales, backend ni contenedores.
+
+```bash
+pnpm dev
+```
+
+Abre:
+
+```text
+http://127.0.0.1:3000/
+```
+
+## 3. Opción B: evaluar un proyecto GCP real
+
+### 3.1. Autenticarse mediante ADC
+
+Sustituye `cinder-security-lab` si tu Project ID es diferente:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project cinder-security-lab
+gcloud auth application-default print-access-token
+```
+
+El último comando debe devolver un token. No copies ese token al archivo `.env`.
+
+### 3.2. Configurar el backend
+
+Si todavía no tienes `.env`, créalo a partir del ejemplo:
+
+```bash
+cp .env.example .env
+```
+
+Si `.env` ya existe, no lo reemplaces: edita únicamente estas variables:
+
+```env
+GCP_PROJECT_ID=cinder-security-lab
+GCP_ASSET_SCOPE=projects/cinder-security-lab
+CINDER_GCP_CONNECTOR=cloudasset
+CINDER_PERSISTENCE=disabled
+```
+
+Nunca agregues tokens, llaves JSON o credenciales a variables que comiencen con `VITE_`.
+
+### 3.3. Iniciar backend y frontend
+
+Terminal 1:
+
+```bash
+pnpm api
+```
+
+Terminal 2:
+
+```bash
+VITE_DATA_SOURCE=api pnpm dev
+```
+
+Abre el flujo de conexión:
+
+```text
+http://127.0.0.1:3000/#/connect
+```
+
+### 3.4. Verificar la conexión desde la terminal
+
+```bash
+curl http://127.0.0.1:3100/api/v1/health
+curl http://127.0.0.1:3100/api/v1/gcp/connection
+```
+
+Ejecuta la evaluación:
+
+```bash
+curl -s -X POST http://127.0.0.1:3100/api/v1/scans/run
+```
+
+Con `jq` puedes obtener un resumen legible:
+
+```bash
+curl -s -X POST http://127.0.0.1:3100/api/v1/scans/run \
+  | jq '{project: .projects[0].id, resources: (.resources | length), findings: (.findings | length), scans: (.scans | length)}'
+```
+
+## 4. Opción C: probar GCP y AWS localmente con Floci
+
+Floci permite validar Cinder sin crear recursos cloud, consumir créditos o exponer infraestructura vulnerable.
+
+Comprueba la instalación:
+
+```bash
+floci --version
+podman --version
+```
+
+En Fedora con Podman rootless activa el socket compatible:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
+Inicia y verifica los emuladores:
+
+```bash
+pnpm floci:start
+pnpm floci:status
+pnpm floci:smoke
+```
+
+La prueba de humo comprueba AWS/S3 y los servicios necesarios del emulador GCP.
+
+### 4.1. Escenario vulnerable
+
+```bash
+pnpm floci:scenario:vulnerable
+```
+
+Terminal 1:
+
+```bash
+pnpm api:floci
+```
+
+Terminal 2:
+
+```bash
+VITE_DATA_SOURCE=api pnpm dev
+```
+
+Resultado esperado:
+
+```text
+5 activos evaluados
+4 recursos visibles
+4 hallazgos
+```
+
+Los hallazgos esperados son bucket público, SSH/RDP abierto, rol `Editor` en una cuenta de servicio y disco sin CMEK.
+
+### 4.2. Escenario seguro
+
+Detén la API anterior con `Ctrl+C` si sigue ejecutándose y cambia el escenario:
+
+```bash
+pnpm floci:scenario:safe
+pnpm api:floci
+```
+
+Resultado esperado:
+
+```text
+5 activos evaluados
+0 hallazgos
+100% de los controles aplicables sin hallazgos
+```
+
+### 4.3. Validación automática de Floci
+
+Este comando prueba AWS/S3 y los escenarios GCP vulnerable y seguro:
+
+```bash
+pnpm test:floci
+```
+
+## 5. Opción D: conservar el historial en PostgreSQL
+
+Inicia PostgreSQL local:
+
+```bash
+pnpm db:start
+pnpm db:status
+```
+
+Aplica la migración inicial:
+
+```bash
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+pnpm db:migrate
+```
+
+### 5.1. Floci con historial persistente
+
+Primero carga un escenario:
+
+```bash
+pnpm floci:scenario:vulnerable
+```
+
+Inicia la API con PostgreSQL:
+
+```bash
+CINDER_PERSISTENCE=postgres \
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+pnpm api:floci
+```
+
+Ejecuta un escaneo:
+
+```bash
+curl -s -X POST http://127.0.0.1:3100/api/v1/scans/run \
+  | jq '{findings: (.findings | length), scans: (.scans | length), trend: .trendHistory}'
+```
+
+Cambia al escenario seguro y vuelve a ejecutar el escaneo:
+
+```bash
+pnpm floci:scenario:safe
+```
+
+```bash
+curl -s -X POST http://127.0.0.1:3100/api/v1/scans/run \
+  | jq '{findings: (.findings | length), scans: (.scans | length), trend: .trendHistory}'
+```
+
+Consulta directamente el historial:
+
+```bash
+curl -s 'http://127.0.0.1:3100/api/v1/gcp/history?projectId=floci-local&limit=10' \
+  | jq
+```
+
+Después de evaluar el escenario vulnerable y el seguro se esperan dos escaneos, una transición de cuatro a cero hallazgos y cuatro hallazgos marcados como resueltos.
+
+Ejecuta la prueba automatizada de PostgreSQL:
+
+```bash
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+pnpm test:postgres
+```
+
+## 6. Probar alertas externas por webhook
+
+Terminal 1 inicia un receptor local de prueba:
+
+```bash
+pnpm webhook:receiver
+```
+
+Terminal 2 inicia Cinder con Floci y el webhook habilitado:
+
+```bash
+pnpm floci:scenario:vulnerable
+CINDER_ALERT_WEBHOOK_URL=http://127.0.0.1:3200/cinder \
+CINDER_ALERT_MIN_SEVERITY=HIGH \
+pnpm api:floci
+```
+
+Terminal 3 ejecuta el escaneo:
+
+```bash
+curl -s -X POST http://127.0.0.1:3100/api/v1/scans/run \
+  | jq '{findings: (.findings | length), notifications: (.notifications | length)}'
+```
+
+Se entregan una vez los hallazgos nuevos críticos y altos. El receptor debe responder con HTTP 2xx. Para deduplicación durable inicia la API con `CINDER_PERSISTENCE=postgres` y aplica antes `pnpm db:migrate`.
+
+Consulta el estado sin revelar la URL ni el token:
+
+```bash
+curl -s http://127.0.0.1:3100/api/v1/health | jq '.alerting'
+```
+
+El contrato, las variables y la política de reintentos están en [`docs/webhooks.md`](docs/webhooks.md).
+
+La prueba automatizada abre un receptor HTTP temporal en loopback y confirma la entrega:
+
+```bash
+pnpm test:webhook
+```
+
+## 7. Programar evaluaciones periódicas
+
+Los escaneos automáticos permanecen deshabilitados hasta que se activen explícitamente. Agrega al archivo `.env`:
+
+```env
+CINDER_SCAN_SCHEDULE_ENABLED=true
+CINDER_SCAN_INTERVAL_MINUTES=60
+CINDER_SCAN_RUN_ON_START=false
+CINDER_SCAN_HISTORY_LIMIT=25
+```
+
+Reinicia `pnpm api` o `pnpm api:floci` y consulta su estado:
+
+```bash
+curl -s http://127.0.0.1:3100/api/v1/scans/schedule | jq
+```
+
+El programador reutiliza el flujo de sólo lectura, evita ejecuciones simultáneas y conserva los resultados exitosos mediante la persistencia configurada. La referencia completa está en [`docs/scheduled-scans.md`](docs/scheduled-scans.md).
+
+## 8. Proteger la API con Google OIDC
+
+Para una instalación expuesta configura un Client ID OAuth 2.0 de tipo aplicación web y utiliza el mismo identificador en frontend y backend:
+
+```env
+VITE_GOOGLE_CLIENT_ID=000000000000-example.apps.googleusercontent.com
+CINDER_AUTH_MODE=oidc
+CINDER_OIDC_ISSUER=https://accounts.google.com
+CINDER_OIDC_AUDIENCE=000000000000-example.apps.googleusercontent.com
+CINDER_OIDC_JWKS_URL=https://www.googleapis.com/oauth2/v3/certs
+CINDER_AUTH_ALLOWED_EMAILS=usuario@example.com
+CINDER_AUTH_ALLOWED_DOMAINS=
+CINDER_AUTH_ALLOW_ANY_VALID_IDENTITY=false
+CINDER_AUTH_DEFAULT_ROLE=viewer
+CINDER_AUTH_ANALYST_EMAILS=analista@example.com
+CINDER_AUTH_ADMIN_EMAILS=administrador@example.com
+CINDER_DEFAULT_ORGANIZATION_ID=cinder-security
+CINDER_DEFAULT_ORGANIZATION_NAME=Cinder Security
+CINDER_AUTH_PROJECT_IDS=
+```
+
+El Client ID es público; nunca agregues el Client Secret a una variable `VITE_*`. La API valida firma, emisor, audiencia, expiración, identidad autorizada, organización, proyecto y rol (`viewer`, `analyst` o `admin`). Consulta [`docs/authentication.md`](docs/authentication.md) y [`docs/organizations.md`](docs/organizations.md).
+
+## 9. Detener los servicios locales
+
+Detén cada backend o frontend con `Ctrl+C`. Después:
+
+```bash
+pnpm floci:stop
+pnpm db:stop
+```
+
+`pnpm db:stop` conserva los datos. El comando `scripts/postgres.sh reset` elimina el contenedor y su volumen, por lo que sólo debe utilizarse cuando se quiera borrar deliberadamente todo el historial local.
+
+## 10. Problemas frecuentes
+
+### El puerto 3100 ya está ocupado
+
+Sólo debe existir una API activa. Detén `pnpm api` antes de iniciar `pnpm api:floci`, o viceversa.
+
+### `gcloud` devuelve `PERMISSION_DENIED`
+
+Confirma el Project ID, que Cloud Asset Inventory esté habilitado y que ADC tenga permisos de lectura sobre el mismo proyecto.
+
+### Floci no encuentra Docker
+
+En Fedora verifica que el socket de Podman esté activo:
+
+```bash
+systemctl --user status podman.socket
+```
+
+El repositorio incluye `scripts/bin/docker`, que adapta las llamadas de Floci a Podman.
+
+### PostgreSQL no tiene las migraciones
+
+```bash
+DATABASE_URL=postgresql://cinder:cinder_local@127.0.0.1:5432/cinder \
+pnpm db:migrate
+```
+
+Para más detalles consulta [`docs/floci-lab.md`](docs/floci-lab.md) y [`docs/persistence.md`](docs/persistence.md).
+
+---
+
 # Objetivo
 
 Construir una plataforma capaz de:
@@ -258,6 +667,12 @@ Security Rule
 ```
 
 Las reglas estarán basadas inicialmente en controles seleccionados de **CIS Benchmark para Google Cloud**.
+
+El catálogo implementado está versionado y puede consultarse con
+`GET /api/v1/detection/rules`. Las variables backend `CINDER_ENABLED_RULES` y
+`CINDER_DISABLED_RULES` permiten seleccionar controles por ID; un ID desconocido provoca
+un error explícito. La referencia operativa se encuentra en
+[`docs/detection-rules.md`](docs/detection-rules.md).
 
 Ejemplos:
 
@@ -923,6 +1338,28 @@ Se medirán:
 - Scan Duration.
 - Detection Time.
 
+La validación local completa se ejecuta con un solo comando:
+
+```bash
+pnpm validate:core
+```
+
+El comando comprueba tipado, pruebas unitarias, compilación, migraciones y persistencia
+PostgreSQL, escenarios vulnerable y seguro de Floci, y entrega HTTP del webhook. Cada
+ejecución conserva un resumen JSON y un registro en `output/validation/`. Los servicios
+locales se detienen al finalizar; para conservarlos activos se utiliza
+`CINDER_VALIDATION_KEEP_SERVICES=1 pnpm validate:core`.
+
+La comprobación agregada de un proyecto GCP real utiliza ADC y no imprime tokens ni
+contenido de los recursos:
+
+```bash
+pnpm validate:gcp
+```
+
+También puede incluirse al final del flujo integral con
+`CINDER_VALIDATE_GCP_REAL=1 pnpm validate:core`.
+
 ---
 
 # Flujo de validación
@@ -1007,7 +1444,7 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 
 # Estado del proyecto
 
-> Actualmente existe una experiencia de producto navegable y un espacio GCP real de sólo lectura. Cloud Asset Inventory recolecta configuración e IAM, y un motor inicial ejecuta cuatro reglas con evidencia. La autenticación productiva, la persistencia, la programación periódica y el catálogo completo de políticas todavía no están implementados.
+> Actualmente existe una experiencia de producto navegable y un espacio GCP real de sólo lectura. Cloud Asset Inventory recolecta configuración e IAM, el catálogo incluye cuatro reglas predeterminadas y una experimental, PostgreSQL conserva proyectos, escaneos, recursos, hallazgos y snapshots, y el backend puede ejecutar evaluaciones periódicas sin solapamiento. La API admite Google OIDC, roles multiusuario, organizaciones y selección dinámica de proyectos. En producción puede impersonar una cuenta de servicio distinta por organización/proyecto mediante credenciales temporales; todavía falta ampliar el catálogo de políticas y automatizar la infraestructura.
 
 ```text
 [✓] Definición del problema
@@ -1017,32 +1454,44 @@ Scanner, backend y automatizaciones utilizarán identidades distintas.
 [✓] Arquitectura inicial
 
 [✓] Estructura inicial del repositorio
-[ ] Terraform bootstrap
-[ ] Service Accounts
+[✓] Terraform bootstrap versionado, pendiente de aplicar en el proyecto destino
+[✓] Definición IaC de cuentas runtime/scanner e impersonación temporal
 [✓] Verificación backend de ADC y Cloud Asset Inventory
 [✓] Integración Cloud Asset Inventory
 [✓] Recolección inicial de Storage, Compute e IAM mediante Cloud Asset Inventory
 [✓] Motor inicial de cuatro reglas deterministas
+[✓] Catálogo versionado y configurable, con una quinta regla experimental
 [✓] Laboratorio Floci desechable con escenarios vulnerable/seguro
-[ ] Catálogo ampliado de políticas / OPA
-[ ] Base de datos
+[ ] Ampliación del catálogo y migración opcional a OPA/Rego
+[✓] Persistencia inicial PostgreSQL e historial de escaneos
 [✓] API local de referencia (demo + evaluación GCP real)
 [ ] API productiva
 [✓] Landing pública y propuesta de valor del producto
 [✓] Flujo de acceso local, onboarding opcional y selección de espacio
-[ ] Autenticación productiva mediante OAuth/OIDC
+[✓] Autenticación Google OIDC, validación JWT y política explícita de identidades
+[✓] Autorización inicial por roles viewer, analyst y admin
+[✓] Organizaciones, membresías y asignación multi-proyecto persistente
+[✓] Selección dinámica de proyecto y conector con aislamiento de ejecuciones
+[✓] Soporte de identidades administradas independientes por organización/proyecto
 [✓] Prototipo UI del dashboard (datos simulados)
 [✓] Refinamiento UX/UI responsive y accesible
 [✓] Navegación persistente, búsqueda por teclado y pruebas de integridad del escenario
 [✓] Capa de datos intercambiable y contrato de integración v1
 [✓] Backend local de referencia y notificaciones integradas al snapshot
 [✓] Alertas locales integradas al snapshot
-[ ] Alertas externas por correo o webhook
+[✓] Alertas externas por webhook con deduplicación y reintentos
+[✓] Programación periódica configurable de escaneos de sólo lectura
+[✓] Imagen de producción y Compose local con migraciones PostgreSQL
 [ ] CI/CD
 [ ] Security pipeline
 [✓] Validation Lab inicial para el núcleo de detección
 [✓] Pruebas unitarias y prueba de integración local Floci
+[✓] Matriz determinista de cinco repeticiones con métricas VP, FP, FN y VN
+[✓] Flujo HTTP integral y revisión responsive en cinco resoluciones
 ```
+
+La puesta en marcha de PostgreSQL y sus límites operativos están documentados en [`docs/persistence.md`](docs/persistence.md).
+La construcción del contenedor y el módulo Terraform están documentados en [`docs/deployment.md`](docs/deployment.md).
 
 ---
 

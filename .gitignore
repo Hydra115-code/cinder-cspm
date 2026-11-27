@@ -8,6 +8,7 @@ dist/
 coverage/
 *.tsbuildinfo
 server.js
+scripts/db-migrate.js
 
 # Local environment configuration
 # Keep .env.example versioned as the safe template.
@@ -57,3 +58,10 @@ Thumbs.db
 # This repository uses pnpm as its package manager.
 bun.lock
 bun.lockb
+
+# Terraform local state and plans
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
